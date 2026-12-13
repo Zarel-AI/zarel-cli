@@ -75,7 +75,7 @@ export const traceMessages: TraceMessages = {
     },
     errors: {
         notFound: 'Trace not found.',
-        legacyNotAvailable: 'Trace not available — pre-feature session has no trace_id.',
+        legacyNotAvailable: 'Trace not available — this session predates trace recording and has no trace_id.',
         permissionDenied: 'Trace not found.',
     },
     query: {

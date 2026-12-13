@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
 import { Command } from 'commander';
+import { AUDIT_LOG_NAMES } from '@zarel-ai/sdk';
 import type {
     AuditRowLogName,
     BindingViolationAuditListParams,
@@ -20,7 +21,7 @@ const TOPIC_REASONS = ['matched', 'no_verdict'] as const;
 
 function assertRowLog(log: string): asserts log is AuditRowLogName {
     if (!(ROW_LOGS as ReadonlyArray<string>).includes(log)) {
-        throw new Error(`Unknown audit log '${log}' — expected one of: ${ROW_LOGS.join(', ')}. (For 'state_machine'/'flows' use 'zarel audit evidence <log>'.)`);
+        throw new Error(`Unknown audit log '${log}' — expected one of: ${ROW_LOGS.join(', ')}. (For ${AUDIT_LOG_NAMES.map((name) => `'${name}'`).join('/')} use 'zarel audit evidence <log>'.)`);
     }
 }
 

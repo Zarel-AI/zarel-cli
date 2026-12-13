@@ -3,19 +3,28 @@
 /**
  * `zarel auth-llm-service ...` commands.
  *
- * CRUD-ish over `authorization.{contract|runtime}.llm_services[].policies[]`.
- * Policies are immutable rows — `set` is idempotent CREATE, `unset` is
- * idempotent DELETE.
+ * Manages each role's `use` grant on `llm/services/<name>`, with the plane
+ * (`runtime` or `contract`) carried as the grant's `scope` qualifier.
+ * `set` adds a scope and `unset` removes one; both are idempotent. Each states its intent over the
+ * grant as it stands, so a scope another operator set in between is kept (`authorization.edit`).
  */
 
 import { Command } from 'commander';
-import { grantQualifiers } from '@zarel-ai/sdk';
+import { grantQualifiers, type AuthorizationGrant } from '@zarel-ai/sdk';
 import { createClient } from '../client';
 import { handleCommandError } from '../error-handler';
 import { parseOutputFormat } from '../parsers/output-format';
 import { printOutput } from '../printers/output';
 
 const VALID_ACTIONS = new Set(['use']);
+
+type Scope = 'contract' | 'runtime';
+
+/** The scopes a grant's `use` holds; a bare `use` is the runtime plane. None for no grant. */
+function heldScopes(grant: AuthorizationGrant | null): Set<Scope> {
+    const statement = grant?.actions[0];
+    return new Set<Scope>(statement === undefined ? [] : grantQualifiers(statement)?.scope ?? ['runtime']);
+}
 
 export function registerAuthLlmServiceCommands(program: Command): void {
     const cmd = program
@@ -35,19 +44,18 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                 }
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
-                // `scope` is a QUALIFIER on the grant now, not a separate
+                // `scope` is a QUALIFIER on the grant, not a separate
                 // surface: one on-path, `llm/services/<name>`, addressed per role.
                 const onPath = `llm/services/${opts.service}`;
-                const roles = await client.contract.roles.list();
+                const { roles } = await client.contract.authorization.listAll();
                 const rows = [];
                 for (const role of roles) {
-                    const grants = await client.contract.authorization.list(role.name);
-                    const grant = grants.grants.find((g) => g.on === onPath);
+                    const grant = role.grants.find((g) => g.on === onPath);
                     if (!grant) continue;
                     for (const action of grant.actions) {
                         const scopes = grantQualifiers(action)?.scope ?? ['runtime'];
                         if (scopes.includes(opts.scope as 'contract' | 'runtime')) {
-                            rows.push({ role: role.name, action: 'use', scope: opts.scope });
+                            rows.push({ role: role.role, action: 'use', scope: opts.scope });
                         }
                     }
                 }
@@ -76,16 +84,14 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                 // Merge the requested scope into any existing `use` grant so a
                 // contract-plane grant never silently drops the runtime one.
                 const onPath = `llm/services/${opts.service}`;
-                const existing = (await client.contract.authorization.list(opts.role))
-                    .grants.find((g) => g.on === onPath);
-                const current = existing?.actions[0];
-                const scopes = new Set<'contract' | 'runtime'>(
-                    current === undefined ? [] : grantQualifiers(current)?.scope ?? ['runtime'],
-                );
-                scopes.add(opts.scope);
-                await client.contract.authorization.put(opts.role, onPath, [
-                    { use: { scope: [...scopes].sort() } },
-                ]);
+                const scope = opts.scope;
+                await client.contract.authorization.edit(opts.role, onPath, (current) => {
+                    const scopes = heldScopes(current);
+                    if (scopes.has(scope)) return null;
+                    scopes.add(scope);
+                    const actions = [{ use: { scope: [...scopes].sort() } }];
+                    return current === null ? { kind: 'create', grant: { on: onPath, actions } } : { kind: 'patch', actions };
+                });
                 console.log(`Granted ${opts.role}:${opts.action} on ${opts.scope}/${opts.service}.`);
             } catch (err) {
                 handleCommandError(err);
@@ -111,20 +117,14 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                 // Remove only the requested scope; the grant survives if the
                 // other plane still holds it.
                 const onPath = `llm/services/${opts.service}`;
-                const existing = (await client.contract.authorization.list(opts.role))
-                    .grants.find((g) => g.on === onPath);
-                const current = existing?.actions[0];
-                const scopes = new Set<'contract' | 'runtime'>(
-                    current === undefined ? [] : grantQualifiers(current)?.scope ?? ['runtime'],
-                );
-                scopes.delete(opts.scope);
-                if (scopes.size === 0) {
-                    await client.contract.authorization.del(opts.role, onPath);
-                } else {
-                    await client.contract.authorization.put(opts.role, onPath, [
-                        { use: { scope: [...scopes].sort() } },
-                    ]);
-                }
+                const scope = opts.scope;
+                await client.contract.authorization.edit(opts.role, onPath, (current) => {
+                    const scopes = heldScopes(current);
+                    if (!scopes.delete(scope)) return null;
+                    return scopes.size === 0
+                        ? { kind: 'delete' }
+                        : { kind: 'patch', actions: [{ use: { scope: [...scopes].sort() } }] };
+                });
                 console.log(`Revoked ${opts.role}:${opts.action} on ${opts.scope}/${opts.service}.`);
             } catch (err) {
                 handleCommandError(err);

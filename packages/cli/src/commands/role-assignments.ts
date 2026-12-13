@@ -10,8 +10,7 @@ import { printOutput } from '../printers/output';
 const LOCALE_HELP = 'Locale for labels/descriptions (en|es). Falls back to ZAREL_LOCALE → config → server default.';
 
 /**
- * `zarel role-assignments ...` — canonical runtime-scope role assignments.
- * Replaces the older action-style `zarel roles assign/revoke` with
+ * `zarel role-assignments ...` — runtime-scope role assignments, as
  * resource-shaped create/delete mirroring `/runtime/roles/assignments`.
  */
 export function registerRoleAssignmentsCommands(program: Command): void {

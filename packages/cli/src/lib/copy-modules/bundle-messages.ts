@@ -34,7 +34,7 @@ export interface BundleMessages {
     };
     readonly export: {
         readonly inFlight: 'Trace is still in flight (no terminal outcome). Bundle export rejected; wait for the trace to settle.';
-        readonly tooLarge: 'Bundle would exceed the 200 MB hard cap. Narrow the trace scope or open a follow-up to design bundle splitting (out of scope for v1).';
+        readonly tooLarge: 'Bundle would exceed the 200 MB hard cap. Narrow the trace scope.';
     };
     readonly legacyLimitations: string;
 }
@@ -67,7 +67,7 @@ export const bundleMessages: BundleMessages = {
     },
     export: {
         inFlight: 'Trace is still in flight (no terminal outcome). Bundle export rejected; wait for the trace to settle.',
-        tooLarge: 'Bundle would exceed the 200 MB hard cap. Narrow the trace scope or open a follow-up to design bundle splitting (out of scope for v1).',
+        tooLarge: 'Bundle would exceed the 200 MB hard cap. Narrow the trace scope.',
     },
-    legacyLimitations: 'Pre-feature trace — best-effort replay. Entity-state reconstruction may be incomplete; some governance stages may be marked "unknown".',
+    legacyLimitations: 'Trace recorded before full trace capture — best-effort replay. Entity-state reconstruction may be incomplete; some governance stages may be marked "unknown".',
 };

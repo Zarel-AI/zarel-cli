@@ -47,6 +47,10 @@ export function registerTraceReplayCommand(traceCmd: Command): void {
                         printStdout('');
                         printStdout(`Stages diverged: ${result.stages_diverged.join(', ')}`);
                     }
+                    if (result.stages_unknown.length > 0) {
+                        printStdout('');
+                        printStdout(`Stages that could not be judged: ${result.stages_unknown.join(', ')}`);
+                    }
                 }
 
                 if (!result.deterministic_match) {

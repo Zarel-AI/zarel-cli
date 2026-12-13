@@ -4,16 +4,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Command } from 'commander';
 import { stringify as yamlStringify } from 'yaml';
-// `contracts` is a contract-plane command.
-// See client.ts for the rationale.
+// `contracts` is a contract-plane command: it calls `client.contract.*`.
 import type {
-    SpecApplyMode,
-    SpecApplyRequest,
-    SpecDiff,
+    SpecReplaces,
+    SpecReplaceableRoot,
+    PublicationDiff,
     SpecDryRunJob,
     SpecDryRunReplayWindow,
     SpecDryRunSubmitRequest,
 } from '@zarel-ai/sdk';
+import { SPEC_REPLACEABLE_ROOTS } from '@zarel-ai/sdk';
 import { createClient } from '../client';
 import { resolveLocale } from '../auth';
 import { handleCommandError } from '../error-handler';
@@ -22,7 +22,7 @@ import { handleCommandError } from '../error-handler';
  * Read a structural contract YAML plus any sibling
  * `<base>.i18n.<locale>.yaml` files from the same directory. Returns the
  * two-plane `{structural, semanticByLocale?}` payload for
- * `client.contract.spec.publish` / `.apply`.
+ * `client.contract.spec.publish` / `.apply` / `.diff`.
  */
 function readContractFiles(filePath: string): { structural: string; semanticByLocale?: Record<string, string> } {
     const structural = fs.readFileSync(filePath, 'utf-8');
@@ -56,10 +56,10 @@ import { printStdout, printStderr } from '../printers/stdout';
 import { dryRunMessages } from '../lib/copy-modules/dry-run-messages';
 
 /**
- * `zarel contract spec ...` — contract spec management (renamed from `zarel contracts`).
+ * `zarel contract spec ...` — contract spec management.
  *
  * Subcommands:
- *   - apply <file>     — POST /contract/spec/apply (with gating) or /contract/spec/publish
+ *   - apply <file>     — POST /contract/spec/publish
  *   - diff <file>      — POST /contract/spec/diff (markdown default; exit 1 on differences)
  *   - snapshot         — GET  /contract/spec/snapshot
  *   - dry-run <file>   — POST /contract/spec/dry-run
@@ -74,52 +74,61 @@ export function registerContractSpecCommands(parent: Command): void {
     // ──────────────────────────────────────────────────────────────────
     contractsCmd
         .command('apply <file>')
-        .description('Apply a YAML spec (POST /contract/spec/publish or /contract/spec/apply with gating)')
-        .option('-m, --mode <mode>', 'Apply mode: upsert | replace', 'upsert')
-        .option('-e, --expected-hash <hash>', 'Optimistic concurrency: reject if deployed hash differs')
-        .option('--require-no-breaking', 'Reject the apply if the diff contains BREAKING changes (uses /contract/spec/apply)')
-        .option('--max-changes <n>', 'Reject the apply if the diff exceeds this many changes')
+        .description('Publish a YAML spec (POST /contract/spec/publish); see what it would change first with `diff`')
+        .requiredOption('-r, --replaces <roots>', 'What the file replaces: "all", or a comma list of root sections (a listed section the file leaves out becomes empty; one not listed is kept)')
+        .option('-e, --expected-base <base>', 'Optimistic concurrency: reject if the deployed base (version, labels and every row a document declares) differs from the one `diff --base-only` printed')
         .option('--force', 'Proceed even when plan-as-ceiling enforcement would strip more than the server threshold of over-budget grants')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (file: string, opts: {
-            mode: string;
-            expectedHash?: string;
-            requireNoBreaking?: boolean;
-            maxChanges?: string;
+            replaces: string;
+            expectedBase?: string;
             force?: boolean;
             format: string;
         }) => {
             try {
-                const mode = parseApplyMode(opts.mode);
+                const replaces = parseReplaces(opts.replaces);
                 const format = parseOutputFormat(opts.format);
                 const files = readContractFiles(file);
                 const client = createClient();
 
-                const useApplyEndpoint = Boolean(opts.requireNoBreaking) || opts.maxChanges !== undefined;
-                if (useApplyEndpoint) {
-                    const request: SpecApplyRequest = {
-                        files,
-                        mode,
-                        ...(opts.expectedHash !== undefined ? { expected_hash: opts.expectedHash } : {}),
-                        ...(opts.force ? { force: true } : {}),
-                        gating: {
-                            ...(opts.requireNoBreaking ? { reject_breaking_changes: true } : {}),
-                            ...(opts.maxChanges !== undefined
-                                ? { max_changes: parseIntegerOption(opts.maxChanges, '--max-changes') }
-                                : {}),
-                        },
-                    };
-                    const response = await client.contract.spec.apply(request);
-                    printOutput(response, format);
-                } else {
-                    const response = await client.contract.spec.publish({
-                        files,
-                        mode,
-                        ...(opts.expectedHash !== undefined ? { expected_hash: opts.expectedHash } : {}),
-                        ...(opts.force ? { force: true } : {}),
-                    });
-                    printOutput(response, format);
+                const response = await client.contract.spec.publish({
+                    files,
+                    replaces,
+                    ...(opts.expectedBase !== undefined ? { expected_base: opts.expectedBase } : {}),
+                    ...(opts.force ? { force: true } : {}),
+                });
+                printOutput(response, format);
+            } catch (err) {
+                handleCommandError(err);
+            }
+        });
+
+    // ──────────────────────────────────────────────────────────────────
+    // publish-labels
+    // ──────────────────────────────────────────────────────────────────
+    contractsCmd
+        .command('publish-labels <file>')
+        .description('Publish the semantic plane alone (POST /contract/spec/publish, no structural file): the sibling <name>.i18n.<locale>.yaml sidecars of <file>, over the version in force')
+        .requiredOption('-e, --expected-base <base>', 'The base the sidecars were made over (`diff --base-only` prints it): a change over the version in force names it')
+        .option('-l, --locale <locale...>', 'Only these locales (default: every sidecar found)')
+        .option('-f, --format <format>', 'Output format', 'json')
+        .action(async (file: string, opts: { expectedBase: string; locale?: string[]; format: string }) => {
+            try {
+                const format = parseOutputFormat(opts.format);
+                const found = readContractFiles(file).semanticByLocale ?? {};
+                const wanted = opts.locale === undefined ? Object.keys(found) : opts.locale;
+                const sidecarOf = (locale: string): string | undefined => (Object.prototype.hasOwnProperty.call(found, locale) ? found[locale] : undefined);
+                const missing = wanted.filter((locale) => sidecarOf(locale) === undefined);
+                if (missing.length > 0 || wanted.length === 0) {
+                    printStderr(wanted.length === 0
+                        ? `No ${path.basename(file).replace(/\.yaml$/, '')}.i18n.<locale>.yaml sidecar sits beside ${file}.`
+                        : `No sidecar for locale ${missing.join(', ')} beside ${file}.`);
+                    process.exitCode = 2;
+                    return;
                 }
+                const semanticByLocale = Object.fromEntries(wanted.map((locale) => [locale, sidecarOf(locale) as string]));
+                const client = createClient();
+                printOutput(await client.contract.spec.publishSemantics({ files: { semanticByLocale }, expected_base: opts.expectedBase }), format);
             } catch (err) {
                 handleCommandError(err);
             }
@@ -132,19 +141,27 @@ export function registerContractSpecCommands(parent: Command): void {
         .command('diff <file>')
         .description('Diff a local YAML spec against the deployed one (POST /contract/spec/diff)')
         .option('-f, --format <format>', 'Output format: markdown | json', 'markdown')
-        .option('--hash-only', 'Print only the proposed canonical hash and exit')
-        .action(async (file: string, opts: { format: string; hashOnly?: boolean }) => {
+        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", or a comma list of root sections')
+        .option('--force', 'Diff the publish that --force would make, past the strip threshold of over-budget grants')
+        .option('--base-only', 'Print only the base this preview of the file was made over (what apply --expected-base names) and exit')
+        .action(async (file: string, opts: { format: string; replaces: string; force?: boolean; baseOnly?: boolean }) => {
             try {
-                const yaml = fs.readFileSync(file, 'utf-8');
                 const client = createClient();
 
-                if (opts.hashOnly) {
-                    const diff = await client.contract.spec.diff({ proposed_spec: yaml });
-                    printStdout(diff.proposed.hash);
+                const { structural, semanticByLocale } = readContractFiles(file);
+                const diff = await client.contract.spec.diff({
+                    proposed_spec: structural,
+                    replaces: parseReplaces(opts.replaces),
+                    ...(semanticByLocale ? { semantic_by_locale: semanticByLocale } : {}),
+                    ...(opts.force ? { force: true } : {}),
+                });
+
+                if (opts.baseOnly) {
+                    // The server's base, never one derived here: the one THIS preview was made over, so
+                    // an apply naming it is refused if anything moved since what was previewed.
+                    printStdout(diff.base);
                     return;
                 }
-
-                const diff = await client.contract.spec.diff({ proposed_spec: yaml });
 
                 if (opts.format === 'json') {
                     printOutput(diff, 'json');
@@ -152,8 +169,9 @@ export function registerContractSpecCommands(parent: Command): void {
                     printStdout(renderDiffMarkdown(diff));
                 }
 
-                // Git-diff convention: exit 1 on differences, 0 on no changes.
-                if (diff.changes.length > 0) {
+                // Git-diff convention: exit 1 on differences, 0 on no changes. A change hidden from the
+                // caller is a difference too: a script must not read it as none.
+                if (diff.changes.length > 0 || diff.hidden_sections.length > 0) {
                     process.exitCode = 1;
                 }
             } catch (err) {
@@ -203,6 +221,8 @@ export function registerContractSpecCommands(parent: Command): void {
         .option('--to <iso>', 'Replay window end (ISO-8601). Overrides --replay-window when given with --from.')
         .option('--filter-flow <flow>', 'Restrict replay to traces in a specific flow')
         .option('--filter-user <user>', 'Restrict replay to traces owned by a specific user')
+        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", or a comma list of root sections')
+        .option('--force', 'Dry-run the publish that --force would make, past the strip threshold of over-budget grants')
         .option('-f, --format <format>', 'Output format (when not watching): json | markdown', 'markdown')
         .option('--watch', 'Poll the report status until completion (default: print report id and exit)', false)
         .option('--poll-interval <seconds>', 'Polling interval when --watch is set', '5')
@@ -212,16 +232,22 @@ export function registerContractSpecCommands(parent: Command): void {
             to?: string;
             filterFlow?: string;
             filterUser?: string;
+            replaces: string;
+            force?: boolean;
             format: string;
             watch?: boolean;
             pollInterval: string;
         }) => {
             try {
-                const yaml = fs.readFileSync(file, 'utf-8');
+                // Sent as a publish sends it: the report says what that publication would change.
+                const { structural, semanticByLocale } = readContractFiles(file);
                 const window = resolveReplayWindow(opts.replayWindow, opts.from, opts.to);
 
                 const request: SpecDryRunSubmitRequest = {
-                    proposed_spec: yaml,
+                    proposed_spec: structural,
+                    replaces: parseReplaces(opts.replaces),
+                    ...(semanticByLocale ? { semantic_by_locale: semanticByLocale } : {}),
+                    ...(opts.force ? { force: true } : {}),
                     replay_window: window,
                     ...(opts.filterFlow !== undefined || opts.filterUser !== undefined
                         ? {
@@ -278,70 +304,58 @@ export function registerContractSpecCommands(parent: Command): void {
         });
 }
 
-function parseApplyMode(raw: string): SpecApplyMode {
-    if (raw !== 'upsert' && raw !== 'replace') {
-        throw new Error(`Unknown --mode value: ${raw}. Expected 'upsert' or 'replace'.`);
+function parseReplaces(raw: string): SpecReplaces {
+    if (raw === 'all') return { kind: 'all' };
+    const roots = raw.split(',').map((root) => root.trim()).filter((root) => root !== '');
+    const unknown = roots.filter((root) => !(SPEC_REPLACEABLE_ROOTS as readonly string[]).includes(root));
+    if (roots.length === 0 || unknown.length > 0) {
+        throw new Error(`Unknown --replaces value: ${unknown.length > 0 ? unknown.join(', ') : raw}. Expected 'all' or a comma list of: ${SPEC_REPLACEABLE_ROOTS.join(', ')}.`);
     }
-    return raw;
+    return { kind: 'only', only: roots as SpecReplaceableRoot[] };
 }
 
 /**
- * Minimal markdown rendering for `zarel contract spec diff`. Mirrors the
- * default output format produced by the runtime contract package's
- * `renderMarkdown` so operators get a consistent CLI / API rendering.
+ * Markdown rendering of what publishing the file would change: the version in force against the
+ * version the publication would record, change by change, grouped by the section whose approvers a
+ * change waits for — the diff an open proposal of it would answer.
  */
-function renderDiffMarkdown(diff: SpecDiff): string {
+export function renderDiffMarkdown(diff: PublicationDiff): string {
     const lines: string[] = [];
-    lines.push(`# Spec diff — ${diff.tenant} (${diff.current.version} → ${diff.proposed.version})`);
+    lines.push('# Spec diff');
     lines.push('');
-    lines.push(`Current deployed: ${diff.current.version} (${diff.current.hash.slice(0, 12)}...)`);
-    lines.push(`Local file: ${diff.proposed.version} (${diff.proposed.hash.slice(0, 12)}...)`);
+    lines.push(diff.base_hash === null
+        ? 'Current deployed: none (this would be the first version)'
+        : `Current deployed: ${diff.base_hash.slice(0, 12)}...`);
+    lines.push(`Local file: ${diff.proposed_hash.slice(0, 12)}...`);
     lines.push('');
 
+    // The server cuts the sections the caller may not read, and names each one it cut.
+    const hidden = diff.hidden_sections.length > 0 ? `Hidden: it also changes sections you may not read: ${diff.hidden_sections.join(', ')}.` : undefined;
     if (diff.changes.length === 0) {
-        lines.push('No structural changes.');
+        lines.push(hidden ?? 'No changes in the sections you may read.');
         return lines.join('\n');
     }
+    if (diff.base_hash === diff.proposed_hash) {
+        lines.push('The contract version does not move: these change what the version does not name, such as a model or a template.');
+        lines.push('');
+    }
 
-    const bySection = new Map<string, typeof diff.changes>();
+    const bySection = new Map<string, PublicationDiff['changes']>();
     for (const c of diff.changes) {
-        const arr = (bySection.get(c.section) ?? []) as typeof diff.changes;
-        bySection.set(c.section, [...arr, c]);
+        bySection.set(c.section, [...(bySection.get(c.section) ?? []), c]);
     }
 
     for (const [section, changes] of bySection) {
         lines.push(`## ${section.charAt(0).toUpperCase() + section.slice(1)}`);
         for (const c of changes) {
             const kindMark = c.kind === 'added' ? '+' : c.kind === 'removed' ? '-' : '~';
-            const impactBadge = c.impact_class === 'breaking' ? '**BREAKING**'
-                : c.impact_class === 'behavioural' ? '**behavioural**' : '_additive_';
-            lines.push(`- ${kindMark} \`${c.path}\` ${impactBadge} — ${c.human_summary}`);
+            lines.push(`- ${kindMark} \`${c.path}\` — ${c.human_summary.en}${c.versioned ? '' : dryRunMessages.outsideTheVersion}`);
         }
         lines.push('');
     }
+    if (hidden !== undefined) lines.push(hidden);
 
-    lines.push('## Policy impact');
-    lines.push('');
-    if (diff.impact_summary.flows_affected.length > 0) {
-        lines.push(`- Flows affected: ${diff.impact_summary.flows_affected.join(', ')}`);
-    }
-    if (diff.impact_summary.roles_affected.length > 0) {
-        lines.push(`- Roles affected: ${diff.impact_summary.roles_affected.join(', ')}`);
-    }
-    if (diff.impact_summary.has_breaking_changes) {
-        lines.push('- Contains **BREAKING** changes.');
-    }
-    if (diff.impact_summary.may_reject_previously_allowed) {
-        lines.push('- May reject inputs previously allowed.');
-    }
-    if (diff.impact_summary.may_require_hitl_previously_not) {
-        lines.push('- May require HITL approval where previously none was needed.');
-    }
-    if (diff.impact_summary.recommended_reviewers.length > 0) {
-        lines.push(`- Recommended reviewers: ${diff.impact_summary.recommended_reviewers.join(', ')}.`);
-    }
-
-    return lines.join('\n');
+    return lines.join('\n').trimEnd();
 }
 
 // ============================================================================
@@ -442,8 +456,10 @@ function renderDryRunResult(job: SpecDryRunJob, format: 'json' | 'markdown'): vo
     const total = r.sessions_evaluated;
     const pct = (n: number): number => total === 0 ? 0 : (n / total) * 100;
     lines.push(`- Sessions evaluated: ${r.sessions_evaluated}`);
+    lines.push(`- ${dryRunMessages.rulesUnchanged(r.rules_unchanged, pct(r.rules_unchanged))}`);
     lines.push(`- ${dryRunMessages.outcomesUnchanged(r.outcomes_unchanged, pct(r.outcomes_unchanged))}`);
     lines.push(`- ${dryRunMessages.outcomesChanged(r.outcomes_changed, pct(r.outcomes_changed))}`);
+    if (r.writes_not_replayed > 0) lines.push(`- ${dryRunMessages.writesNotReplayed(r.writes_not_replayed)}`);
     lines.push('');
 
     lines.push(dryRunMessages.breakdownHeading);
@@ -453,7 +469,7 @@ function renderDryRunResult(job: SpecDryRunJob, format: 'json' | 'markdown'): vo
         lines.push('| from | to | count | cause | example trace ids |');
         lines.push('|---|---|---|---|---|');
         for (const c of r.change_breakdown) {
-            lines.push(`| ${c.from_outcome} | ${c.to_outcome} | ${c.count} | ${c.cause.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')} | ${c.example_trace_ids.join(', ')} |`);
+            lines.push(`| ${c.from_outcome} | ${c.to_outcome} | ${c.count} | ${[c.cause, ...c.rules].join('; ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|')} | ${c.example_trace_ids.join(', ')} |`);
         }
     }
     lines.push('');
@@ -486,6 +502,19 @@ function renderDryRunResult(job: SpecDryRunJob, format: 'json' | 'markdown'): vo
     lines.push(dryRunMessages.operationalImplicationsHeading);
     lines.push(dryRunMessages.hitlPerMonth(r.operational_implications.estimated_additional_hitl_per_month));
     lines.push(dryRunMessages.requiredRoles(r.operational_implications.required_roles));
+    lines.push('');
+
+    // What publishing the proposal would change, cut by the server to what this poller may read.
+    lines.push(dryRunMessages.publicationChangesHeading);
+    if (r.diff.changes.length === 0 && r.diff.hidden_sections.length === 0) {
+        lines.push(dryRunMessages.noReadableChanges);
+    } else {
+        for (const c of r.diff.changes) {
+            const kindMark = c.kind === 'added' ? '+' : c.kind === 'removed' ? '-' : '~';
+            lines.push(`- ${kindMark} \`${c.section}\` \`${c.path}\` — ${c.human_summary.en}${c.versioned ? '' : dryRunMessages.outsideTheVersion}`);
+        }
+        if (r.diff.hidden_sections.length > 0) lines.push(dryRunMessages.hiddenSections(r.diff.hidden_sections));
+    }
 
     printStdout(lines.join('\n'));
 }

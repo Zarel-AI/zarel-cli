@@ -5,6 +5,7 @@ import { registerConversationCommands } from '../conversation';
 import { registerToolsCommands } from '../tools';
 import { registerRecordsCommands } from '../records';
 import { registerStateMachineCommands } from '../state-machine';
+import { registerApprovalRequestCommands } from '../approval-requests';
 import { registerActionsCommands } from '../actions';
 import { registerEventsCommands } from '../events';
 import { registerRoleAssignmentsCommands } from '../role-assignments';
@@ -15,6 +16,7 @@ import { registerImportCommands } from '../imports';
 import { registerTraceCommands } from '../trace';
 import { registerAuthorizationsCommands } from '../authorizations';
 import { registerRuntimeEntitiesCommands } from '../runtime-entities';
+import { registerRuntimeJobsCommands } from '../runtime-jobs';
 import { registerMcpCommands } from './mcp';
 
 /**
@@ -23,7 +25,8 @@ import { registerMcpCommands } from './mcp';
  * All resource families backed by `client.runtime.*` live here:
  * conversation, tools, records, state-machine (incl. replay), actions, events,
  * role-assignments, llm-service, llm-credential, imports, trace,
- * authorizations (effective-authorizations introspection).
+ * authorizations (effective-authorizations introspection), entities (recompute)
+ * and jobs (a recompute's job, as it stands).
  */
 export function registerRuntimeCommands(program: Command): void {
     const runtimeGroup = program
@@ -34,6 +37,7 @@ export function registerRuntimeCommands(program: Command): void {
     registerToolsCommands(runtimeGroup);
     registerRecordsCommands(runtimeGroup);
     registerStateMachineCommands(runtimeGroup);
+    registerApprovalRequestCommands(runtimeGroup);
     registerActionsCommands(runtimeGroup);
     registerEventsCommands(runtimeGroup);
     registerRoleAssignmentsCommands(runtimeGroup);
@@ -44,5 +48,6 @@ export function registerRuntimeCommands(program: Command): void {
     registerTraceCommands(runtimeGroup);
     registerAuthorizationsCommands(runtimeGroup);
     registerRuntimeEntitiesCommands(runtimeGroup);
+    registerRuntimeJobsCommands(runtimeGroup);
     registerMcpCommands(runtimeGroup);
 }

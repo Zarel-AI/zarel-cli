@@ -30,7 +30,9 @@ export function registerConversationCommands(program: Command): void {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
                 const locale = resolveLocale(opts.locale);
-                const response = await client.runtime.conversation.send(
+                // `ask`, not `send`: a turn that kept the message answers `202` and is worked after the
+                // answer, and the command prints the reply once the turn has settled.
+                const response = await client.runtime.conversation.ask(
                     {
                         message,
                         session_key: opts.sessionKey,
@@ -38,7 +40,30 @@ export function registerConversationCommands(program: Command): void {
                     },
                     ...(locale ? [{ locale }] as const : [] as const),
                 );
-                printOutput(response, format);
+                if (!('turn' in response)) {
+                    printOutput(response, format);
+                    return;
+                }
+                // The settled turn, flat like the reply it replaces: its stored answer whole, its words,
+                // how it settled, and the challenge the session holds. A turn that settled `failed` exits 1, as its
+                // refusal did when it was a status.
+                // A replay of a turn already kept answers its turn alone: its person's turn is the one before it (`keptTurnOf`).
+                const { turn } = response;
+                const accepted = 'accepted' in response ? response.accepted : undefined;
+                const pending = turn.pending_confirmation;
+                printOutput({
+                    ...turn.answer,
+                    // Whether the turn's answer succeeded, as the synchronous reply said it: a refused turn
+                    // and an answered one that did not succeed both say `false`.
+                    success: turn.state === 'answered' && turn.answer?.success !== false,
+                    state: turn.state,
+                    message: turn.content,
+                    ...(turn.failure_code !== undefined ? { failure_code: turn.failure_code } : {}),
+                    conversation_turn_seq: accepted?.conversation_turn_seq ?? turn.turn_number - 1,
+                    ...(accepted?.trace_id !== undefined ? { trace_id: accepted.trace_id } : {}),
+                    ...(pending !== undefined ? { pending_confirmation: pending } : {}),
+                }, format);
+                if (turn.state === 'failed') process.exitCode = 1;
             } catch (err) {
                 handleCommandError(err);
             }
@@ -54,7 +79,7 @@ export function registerConversationCommands(program: Command): void {
         .description('Create a new conversation session with an explicit scope (the server mints the key)')
         .requiredOption('--scope <scope>', 'Session scope: "runtime" or "contract"')
         .requiredOption('-c, --channel <channel>', 'Channel name (as declared in the tenant contract; built-ins: desk, cli, api)')
-        .option('-r, --roles-snapshot <roles>', 'Comma-separated snapshot of actor roles for this session (NOT a security gate — authorization is DB-resolved)', '')
+        .option('-r, --roles-snapshot <roles>', 'Comma-separated snapshot of actor roles for this session (NOT a security gate — authorization is resolved server-side)', '')
         .option('--service <name>', 'Pin the session to a specific LLM service')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (opts: { scope: string; channel: string; rolesSnapshot: string; service?: string; format: string }) => {

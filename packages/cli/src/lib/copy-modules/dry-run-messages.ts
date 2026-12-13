@@ -8,6 +8,8 @@ export interface DryRunMessages {
     readonly headerLine: (tenant: string, windowDays: number) => string;
     readonly summaryHeading: string;
     readonly outcomesUnchanged: (count: number, pct: number) => string;
+    readonly rulesUnchanged: (count: number, pct: number) => string;
+    readonly writesNotReplayed: (count: number) => string;
     readonly outcomesChanged: (count: number, pct: number) => string;
     readonly breakdownHeading: string;
     readonly affectedUsersHeading: string;
@@ -16,6 +18,13 @@ export interface DryRunMessages {
     readonly operationalImplicationsHeading: string;
     readonly hitlPerMonth: (count: number) => string;
     readonly requiredRoles: (roles: ReadonlyArray<string>) => string;
+    /** What a publication of the proposal would change, as the poller may read it. */
+    readonly publicationChangesHeading: string;
+    readonly noReadableChanges: string;
+    /** Appended to a change the version does not cover: it goes live with the publication and moves no version. */
+    readonly outsideTheVersion: string;
+    /** The sections it changes that the poller may not read, which the server cut. */
+    readonly hiddenSections: (sections: ReadonlyArray<string>) => string;
     readonly errors: {
         readonly windowTooLarge: string;
         readonly concurrencyLimitReached: string;
@@ -33,7 +42,9 @@ export interface DryRunMessages {
 export const dryRunMessages: DryRunMessages = {
     headerLine: (tenant, windowDays): string => `Replay summary — ${tenant} (${windowDays}-day window)`,
     summaryHeading: '## Outcomes',
-    outcomesUnchanged: (count, pct): string => `Outcomes unchanged: ${count} (${pct.toFixed(1)}%)`,
+    rulesUnchanged: (count, pct): string => `No changed rule judged these, so they were not re-evaluated: ${count} (${pct.toFixed(1)}%)`,
+    outcomesUnchanged: (count, pct): string => `Re-evaluated with the same outcome: ${count} (${pct.toFixed(1)}%)`,
+    writesNotReplayed: (count): string => `Writes of the window no decision attests, which no trace holds and this did not judge: ${count}`,
     outcomesChanged: (count, pct): string => `Outcomes changed: ${count} (${pct.toFixed(1)}%)`,
     breakdownHeading: '## Breakdown of changes',
     affectedUsersHeading: '## Top affected users',
@@ -41,6 +52,10 @@ export const dryRunMessages: DryRunMessages = {
     unknownsExplain: (count): string =>
         `${count} trace${count === 1 ? '' : 's'} could not be re-evaluated against the proposed spec — see causes below. These are NOT silently dropped.`,
     operationalImplicationsHeading: '## Operational implications',
+    publicationChangesHeading: '## What publishing it would change',
+    noReadableChanges: 'No changes in the sections you may read.',
+    outsideTheVersion: ' (outside the version)',
+    hiddenSections: (sections): string => `Hidden: it also changes sections you may not read: ${sections.join(', ')}.`,
     hitlPerMonth: (count): string => `Estimated additional HITL approvals/month: **~${count}**`,
     requiredRoles: (roles): string =>
         roles.length === 0

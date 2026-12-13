@@ -59,7 +59,7 @@ export function registerRecordsCommands(program: Command): void {
 
     recordsCmd
         .command('bulk <entity>')
-        .description('Create multiple records from a JSON array (reads JSON from stdin or --items)')
+        .description('Create multiple records from a JSON array, as a job (reads JSON from stdin or --items); read it with `jobs get`')
         .option('-i, --items <json>', 'Bulk items as JSON array')
         .option('-m, --mode <mode>', 'Import mode: strict|best_effort', 'strict')
         .option('-f, --format <format>', 'Output format', 'json')
@@ -75,6 +75,7 @@ export function registerRecordsCommands(program: Command): void {
                     })),
                     mode: opts.mode === 'best_effort' ? 'best_effort' : 'strict',
                 });
+                // The import is accepted as a job: what each item came to is its `result`, read with `jobs get`.
                 printOutput(response, format);
             } catch (err) {
                 handleCommandError(err);
@@ -123,7 +124,8 @@ export function registerRecordsCommands(program: Command): void {
         .description('Update an existing record')
         .option('-d, --data <json>', 'Fields to update as JSON string')
         .option('-f, --format <format>', 'Output format', 'json')
-        .action(async (entity: string, id: string, opts: { data?: string; format: string }) => {
+        .option('--confirmation-token <token>', 'Answer a paused write: re-send the identical data with the token it printed')
+        .action(async (entity: string, id: string, opts: { data?: string; format: string; confirmationToken?: string }) => {
             try {
                 if (!opts.data) {
                     console.error('Error: --data <json> is required');
@@ -134,7 +136,7 @@ export function registerRecordsCommands(program: Command): void {
                 const data = parseJsonObject<Record<string, unknown>>(opts.data, 'Record data');
                 const client = createClient();
                 const recordId = id.length > 0 && !isNaN(Number(id)) ? Number(id) : id;
-                const response = await client.runtime.records.update(entity, recordId, data);
+                const response = await client.runtime.records.update(entity, recordId, data, opts.confirmationToken === undefined ? undefined : { confirmationToken: opts.confirmationToken });
                 printOutput(response, format);
             } catch (err) {
                 handleCommandError(err);

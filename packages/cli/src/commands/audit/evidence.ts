@@ -2,27 +2,21 @@
 // Copyright 2026 Nicolas Moreno
 import * as fs from 'node:fs';
 import { Command } from 'commander';
+import { AUDIT_LOG_NAMES, isAuditLogName } from '@zarel-ai/sdk';
 import { createClient } from '../../client';
 import { handleCommandError } from '../../error-handler';
 import { printStdout } from '../../printers/stdout';
+import { parseSeqOption } from '../../parsers/numeric-options';
 
 /**
  * `zarel audit evidence <log>`.
  *
  * Downloads a signed audit tamper-evidence bundle (`.tar.gz`) for the tenant's
- * `<log>` hash-chain (`state_machine` | `flows`). Verify it offline with
+ * `<log>` hash-chain (any of the SDK's `AUDIT_LOG_NAMES`). Verify it offline with
  * `zarel verify <file> --keys <trust-keys.json>`. For a large log, bound the
  * export with `--from`/`--to` (inclusive `seq` range) — the server refuses an
  * over-cap request with HTTP 413.
  */
-function parseSeqOption(raw: string | undefined, flag: string): number | undefined {
-    if (raw === undefined) return undefined;
-    if (!/^\d+$/.test(raw)) {
-        throw new Error(`${flag} must be a non-negative integer (got '${raw}').`);
-    }
-    return Number(raw);
-}
-
 export function registerAuditEvidenceCommand(auditCmd: Command): void {
     auditCmd
         .command('evidence <log>')
@@ -32,8 +26,8 @@ export function registerAuditEvidenceCommand(auditCmd: Command): void {
         .option('--to <seq>', 'Inclusive upper seq bound (non-negative integer; must be >= --from)')
         .action(async (log: string, opts: { output?: string; from?: string; to?: string }) => {
             try {
-                if (log !== 'state_machine' && log !== 'flows') {
-                    throw new Error(`Unknown log '${log}' — expected 'state_machine' or 'flows'.`);
+                if (!isAuditLogName(log)) {
+                    throw new Error(`Unknown log '${log}' — expected one of: ${AUDIT_LOG_NAMES.join(', ')}.`);
                 }
                 const from = parseSeqOption(opts.from, '--from');
                 const to = parseSeqOption(opts.to, '--to');

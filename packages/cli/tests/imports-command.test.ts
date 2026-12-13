@@ -9,12 +9,15 @@ jest.mock('node:fs', () => ({
 }));
 
 const mockImports = {
-    snapshot: jest.fn().mockResolvedValue({ success: true }),
+    snapshot: jest.fn().mockResolvedValue({ id: 'j1', state: 'queued' }),
+};
+const mockJobs = {
+    settle: jest.fn().mockResolvedValue({ id: 'j1', state: 'succeeded', result: [] }),
 };
 
 jest.mock('../src/client', () => ({
     createClient: jest.fn(() => ({
-        runtime: { imports: mockImports },
+        runtime: { imports: mockImports, jobs: mockJobs },
     })),
 }));
 
@@ -40,6 +43,37 @@ describe('imports command', () => {
             mode: 'clean',
             validation_mode: 'fail-fast',
         });
+    });
+
+    it('a mistyped mode reaches no import: `clean` destroys the keys of every subject it deletes', async () => {
+        const exit = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+        const stderr = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const before = process.exitCode;
+        try {
+            const program = new Command();
+            registerImportCommands(program);
+            await program.parseAsync(['imports', 'snapshot', 'support.data.json', '--mode', 'restor'], { from: 'user' });
+            expect(mockImports.snapshot).not.toHaveBeenCalled();
+        } finally {
+            process.exitCode = before;
+            exit.mockRestore();
+            stderr.mockRestore();
+        }
+    });
+
+    it('a refused import prints its result and exits non-zero', async () => {
+        const readFileSyncMock = fs.readFileSync as jest.MockedFunction<typeof fs.readFileSync>;
+        readFileSyncMock.mockReturnValue('{"metadata":{"format_version":"1.0","tenant":"support"},"users":[],"records":{}}');
+        mockJobs.settle.mockResolvedValueOnce({ id: 'j1', state: 'failed', result: [{ index: 2, status: 'failed', error_code: 'X', error: 'refused' }] });
+        const program = new Command();
+        registerImportCommands(program);
+        const before = process.exitCode;
+        try {
+            await program.parseAsync(['imports', 'snapshot', 'support.data.json'], { from: 'user' });
+            expect(process.exitCode).toBe(1);
+        } finally {
+            process.exitCode = before;
+        }
     });
 
     it('does not expose a bootstrap subcommand', () => {

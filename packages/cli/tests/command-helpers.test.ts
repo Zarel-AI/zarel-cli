@@ -50,7 +50,7 @@ describe('parsers', () => {
             expect(() => parseJsonObject('"x"', 'Payload')).toThrow('Payload must be a JSON object.');
         });
 
-        it('throws a friendly error for malformed JSON (Bug 1 regression)', () => {
+        it('throws a friendly error for malformed JSON', () => {
             expect(() => parseJsonObject('{invalid json', 'Config')).toThrow('Invalid Config:');
         });
 

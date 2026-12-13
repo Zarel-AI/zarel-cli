@@ -1,7 +1,8 @@
 # zarel-cli
 
-The command-line interface for the [Zarel](https://zarel.ai) API, and the offline verifier for
-its audit evidence.
+The command-line interface for [Zarel](https://zarel.ai), a platform for building AI agents.
+What the agent can do and who authorizes it is in a contract, and an engine checks each action against it before it runs: code, not AI.
+It is also the offline verifier for Zarel's audit evidence.
 
 | package | what it is |
 |---|---|

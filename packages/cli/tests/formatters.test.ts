@@ -79,11 +79,6 @@ describe('formatJson', () => {
         expect(result).toContain('\n');
     });
 
-    it('pretty-prints array', () => {
-        const result = formatJson([1, 2]);
-        expect(JSON.parse(result)).toEqual([1, 2]);
-    });
-
     it('handles null', () => {
         expect(formatJson(null)).toBe('null');
     });

@@ -3,8 +3,7 @@
 // `zarel audit evidence` and `zarel trace bundle` write the bytes the API answered.
 //
 // Nothing here mocks the SDK: `createClient()` builds the real `Zarel` from env, and `fetch` is
-// stubbed at the network edge. The placeholder this replaces was a `describe.skip` of
-// `expect(true)`, while both commands threw inside the SDK on every call.
+// stubbed at the network edge.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -22,7 +21,7 @@ const BUNDLE = Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0xff, 0xfe, 0x80, 0xc3, 0x28
 
 const ENV: Record<string, string> = {
     ZAREL_TENANT: 'acme',
-    ZAREL_RUNTIME_TOKEN: 'runtime.jwt',
+    ZAREL_RUNTIME_API_KEY: 'zrl_sk_pipeline-key',
     ZAREL_BASE_URL: 'https://acme.zarel.test/v1',
 };
 const savedEnv: Record<string, string | undefined> = {};
@@ -30,9 +29,14 @@ const realFetch = globalThis.fetch;
 let dir: string;
 let calls: Array<{ url: string; init: RequestInit | undefined }>;
 
+/** The API answers `response()`; the API-key exchange the SDK makes first answers `runtime.jwt`. */
 function answer(response: () => Response): void {
     globalThis.fetch = jest.fn(async (input: string | URL | Request, init?: RequestInit) => {
-        calls.push({ url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, init });
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith('/auth/api-key')) {
+            return new Response(JSON.stringify({ access_token: 'runtime.jwt', token_type: 'Bearer', expires_in: 900 }), { status: 200 });
+        }
+        calls.push({ url, init });
         return response();
     }) as typeof fetch;
 }

@@ -52,7 +52,7 @@ function formatObjectTable(rows: Record<string, unknown>[]): string {
     }
     for (const row of rows) {
         for (const col of columns) {
-            const value = displayValue(row[col]);
+            const value = displayValue((Object.prototype.hasOwnProperty.call(row, col) ? row[col] : undefined));
             const current = widths.get(col) ?? 0;
             if (value.length > current) {
                 widths.set(col, value.length);
@@ -65,7 +65,7 @@ function formatObjectTable(rows: Record<string, unknown>[]): string {
     lines.push(columns.map(col => '-'.repeat(widths.get(col) ?? 0)).join('  '));
 
     for (const row of rows) {
-        lines.push(columns.map(col => displayValue(row[col]).padEnd(widths.get(col) ?? 0)).join('  '));
+        lines.push(columns.map(col => displayValue((Object.prototype.hasOwnProperty.call(row, col) ? row[col] : undefined)).padEnd(widths.get(col) ?? 0)).join('  '));
     }
 
     return lines.join('\n');

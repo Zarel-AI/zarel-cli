@@ -48,7 +48,7 @@ describe('output', () => {
             expect(output[0]).toBe('(empty)');
         });
 
-        it('prints empty for empty object (Bug 2 regression)', () => {
+        it('prints empty for empty object', () => {
             printOutput({}, 'table');
             expect(output[0]).toBe('(empty)');
         });
@@ -96,7 +96,7 @@ describe('output', () => {
             expect(output[2]).toMatch(/^- id: 2/);
         });
 
-        it('uses consistent indentation for multi-key array items with nested objects (Bug 5 regression)', () => {
+        it('uses consistent indentation for multi-key array items with nested objects', () => {
             printOutput([{ a: 1, b: { c: 2 } }], 'yaml');
             const joined = output.join('\n');
             expect(joined).toContain('- a: 1');
@@ -116,7 +116,7 @@ describe('output', () => {
         }
     });
 
-    describe('printLines trailing blank (Bug 6 regression)', () => {
+    describe('printLines trailing blank', () => {
         it('does not emit a trailing empty line when formatter output ends with newline', () => {
             printOutput({ key: 'value' }, 'yaml');
             expect(output[output.length - 1]).not.toBe('');

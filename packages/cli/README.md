@@ -1,6 +1,7 @@
 # zarel — Zarel CLI
 
-Command-line interface for the [Zarel](https://github.com/zarel-ai) (Zarel) API.
+Command-line interface for [Zarel](https://zarel.ai), a platform for building AI agents.
+What the agent can do and who authorizes it is in a contract, and an engine checks each action against it before it runs: code, not AI.
 Built on [`@zarel-ai/sdk`](https://www.npmjs.com/package/@zarel-ai/sdk) and [`commander`](https://github.com/tj/commander.js).
 
 ## Installation
@@ -20,24 +21,23 @@ to everyone rather than to this project. `npx @zarel-ai/cli` is the one place th
 ## Quick Start
 
 ```bash
-# Configure credentials (one token per plane)
-zarel config set runtimeToken eyJhbGciOiJI...    # JWT class: tenant
-zarel config set contractToken eyJhbGciOiJI...   # JWT class: contract
-zarel config set tenant my_application           # tenant slug (application)
+# Point the CLI at your application, and sign in (a browser confirms it)
+zarel config set tenant my-application           # tenant name (application)
+zarel login
 
 # Conversation with the cognitive agent (a session is created first)
 zarel runtime conversation session create --scope runtime --channel cli
 zarel runtime conversation send "Show my open tickets" --session-key <session_key>
 
-# Approve a pending transition request
-zarel runtime state-machine approve <id> --notes "Looks good"
+# Approve a pending approval request
+zarel runtime approval-requests approve <id> --notes "Looks good"
 
 # List entity records
 zarel runtime records list tickets --format table
 
-# Apply a YAML contract atomically
-zarel contract spec diff ./contracts/support.yaml          # markdown diff vs deployed
-zarel contract spec apply ./contracts/support.yaml --mode replace --require-no-breaking
+# See what publishing a YAML contract would change, then publish it
+zarel contract spec diff ./contracts/support.yaml --replaces all          # markdown diff vs deployed
+zarel contract spec apply ./contracts/support.yaml --replaces all
 
 # Reproduce a past dispatch
 zarel runtime trace get trc_01J4Z000000000000000000000
@@ -45,7 +45,7 @@ zarel runtime trace bundle trc_01J4Z000000000000000000000 --output incident.tar.
 zarel verify ./incident.tar.gz --keys ./trust-keys.json
 
 # Quantify the impact of a contract change before shipping it
-zarel contract spec dry-run ./contracts/support.candidate.yaml \
+zarel contract spec dry-run ./contracts/support.candidate.yaml --replaces all \
   --replay-window 30d --format markdown --watch
 
 # Import tenant data
@@ -53,15 +53,46 @@ zarel runtime records bulk tickets --items '[{"data":{"title":"Bulk bug"}}]'
 zarel runtime imports snapshot ./support.data.json
 ```
 
+## Signing in
+
+```bash
+zarel login                  # device code: prints an address and a code, opens the browser
+zarel login --no-browser     # only prints them
+zarel whoami                 # who you are signed in as, and to which application
+zarel logout                 # revokes the session at the provider, then removes it
+zarel logout --all           # every application this machine is signed in to
+```
+
+`zarel login` signs you in to the configured application through its own identity provider
+(`https://{host}.id.<zone>`, derived from the runtime host). You confirm in the browser, on the
+provider's page, which names the CLI and the application. The CLI keeps ONLY the session's refresh
+token, in `~/.zarel/credentials.json` (directory 0700, file 0600, one entry per application), and
+refuses that file if other users can read it. Every command obtains a short-lived token for the
+resource it calls — the runtime plane, the contract plane, the MCP server — keeps it in memory, and
+renews it; a session the provider no longer honours says "sign in again" and nothing falls back.
+
+### API keys (CI and other non-interactive use)
+
+| Env Variable | Key | Plane |
+| ------------ | --- | ----- |
+| `ZAREL_RUNTIME_API_KEY` | `zrl_sk_…` | runtime |
+| `ZAREL_CONTRACT_API_KEY` | `zrl_ck_…` | contract |
+
+The SDK exchanges the key for a 15-minute token itself and renews it. A key set for a plane takes
+precedence over a sign-in for that plane. Keys are read from the environment only. They are
+created on the application's Dashboard (`https://{host}.admin.<base>`), under Admin › API keys.
+
+**Retired:** `ZAREL_RUNTIME_TOKEN`, `ZAREL_CONTRACT_TOKEN` and the `runtimeToken` / `contractToken`
+config keys are no longer read. The CLI warns when one is set and `zarel config set` refuses them;
+`zarel config delete runtimeToken` removes one an earlier version stored.
+
 ## Configuration
 
-Config is stored in `~/.zarel/config.json`. Environment variables take precedence.
+Config is stored in `~/.zarel/config.json` and holds no credential. Environment variables take precedence.
 
 | Config Key | Env Variable | Description |
 | ---------- | ------------ | ----------- |
-| `runtimeToken` | `ZAREL_RUNTIME_TOKEN` | Runtime-plane JWT (`token_class: tenant`) |
-| `contractToken` | `ZAREL_CONTRACT_TOKEN` | Contract-plane JWT (`token_class: contract`) |
-| `tenant` | `ZAREL_TENANT` | Tenant slug (application) |
+| `tenant` | `ZAREL_TENANT` | Tenant name (application) |
 | `baseUrl` | `ZAREL_BASE_URL` | Runtime API base URL override |
 | `contractBaseUrl` | `ZAREL_CONTRACT_API_URL` | Contract API base URL override (auto-derived from `baseUrl` when absent) |
 | `locale` | `ZAREL_LOCALE` | Default locale for labels/descriptions |
@@ -84,8 +115,8 @@ is logged to stderr, so stdout stays clean for piping command output:
 
 ```bash
 zarel --debug runtime records list plans
-# → GET https://my_application.zarel.ai/v1/runtime/records/plans (attempt 0)
-# ← 200 https://my_application.zarel.ai/v1/runtime/records/plans (attempt 0)
+# → GET https://my-application.zarel.ai/v1/runtime/records/plans (attempt 0)
+# ← 200 https://my-application.zarel.ai/v1/runtime/records/plans (attempt 0)
 ```
 
 ## Commands
@@ -103,7 +134,7 @@ zarel runtime conversation send "What are my pending tasks?" --session-key <sess
 zarel runtime conversation clear
 
 # Explicit conversation sessions (no lazy create) + per-turn LLM override
-zarel runtime conversation session create --scope runtime --llm-service gemini-flash
+zarel runtime conversation session create --scope runtime --channel cli --service gemini-flash
 zarel runtime conversation session get <session_key>
 zarel runtime conversation session close <session_key>
 
@@ -120,14 +151,15 @@ zarel runtime conversation actions <session_key>
 
 Conversational contract authoring on the contract plane. The conversation stages edits
 into a single changeset; `changeset apply` is the **only** mutation and REQUIRES
-`--base-hash` (deliberate out-of-band consent over a known base).
+`--base`, the changeset's `base` as `changeset get` shows it (deliberate out-of-band consent
+over a known base).
 
 ```bash
 zarel contract assistant session create --llm-service primary
 zarel contract assistant conversation send --session <key> --message "add an optional tier field to clients"
 zarel contract assistant changeset get <changeset_id>          # status, base, diff, YAML
-zarel contract assistant changeset apply <changeset_id> --base-hash v33 \
-  [--reject-breaking] [--max-changes 20] [--force]             # one version bump
+zarel contract assistant changeset apply <changeset_id> --base <base> \
+  [--force]                                                    # one version bump
 zarel contract assistant changeset discard <changeset_id>
 ```
 
@@ -146,7 +178,8 @@ zarel runtime llm-service get gemini-flash --scope runtime
 # Set / rotate a credential — api_key is read from STDIN (TTY refused)
 echo -n "$GEMINI_API_KEY" | zarel runtime llm-credential set gemini-flash --api-key-stdin
 
-# Inspect masked metadata (api_key_masked = "••••<fingerprint>"; never plaintext)
+# Inspect masked metadata (credential_masked = "••••" + the key's last 4 characters; never plaintext).
+# `list` names every declared service, with its provider and `credential_masked: null` when it has no key.
 zarel runtime llm-credential list
 zarel runtime llm-credential get gemini-flash
 
@@ -156,13 +189,15 @@ zarel runtime llm-credential unset gemini-flash
 
 ### Embedding credentials (write-only on the wire)
 
-Keyed per `(tenant, provider)`. The secret is read from STDIN only (no flag).
+Keyed per `(tenant, declared service)`: `<name>` is the name of an embedding service the
+tenant's contract declares, and the provider that declaration names decides which STDIN flag
+applies. The secret is read from STDIN only (no flag).
 
 ```bash
-# apiKey providers (gemini / openai / anthropic-via-Voyage)
+# A service declared on an apiKey provider (gemini / openai / anthropic-via-Voyage)
 echo -n "$OPENAI_API_KEY" | zarel runtime embedding-credential set openai --api-key-stdin
 
-# Amazon Bedrock — AWS credential JSON on STDIN
+# A service declared on Amazon Bedrock — AWS credential JSON on STDIN
 echo -n '{"accessKeyId":"AKIA…","secretAccessKey":"…","region":"us-east-1"}' \
   | zarel runtime embedding-credential set bedrock --aws-stdin
 
@@ -170,19 +205,19 @@ echo -n '{"accessKeyId":"AKIA…","secretAccessKey":"…","region":"us-east-1"}'
 zarel runtime embedding-credential list
 zarel runtime embedding-credential get openai
 
-# Remove (soft-delete + sensitive wipe)
+# Remove (the stored secret is wiped)
 zarel runtime embedding-credential unset openai
 ```
 
 ### LLM authorization
 
 The one authorization family the CLI manages directly. `--action` accepts only
-`use` (the sole action in the `llm/services` family — it maps to SQL `USAGE`);
+`use` (the sole action in the `llm/services` family);
 `--scope` names the plane the grant applies to, so a grant may be held on the
 `contract` scope, the `runtime` scope, or both.
 
 ```bash
-zarel contract auth-llm-service list --scope runtime [--service gemini-flash]
+zarel contract auth-llm-service list --scope runtime --service gemini-flash
 zarel contract auth-llm-service set --scope runtime --service gemini-flash --role customer --action use
 zarel contract auth-llm-service unset --scope runtime --service gemini-flash --role customer --action use
 ```
@@ -191,7 +226,7 @@ zarel contract auth-llm-service unset --scope runtime --service gemini-flash --r
 > path-addressed surface — config sections, `records/{entity}`, `flows/{flow}` —
 > is reachable through `client.contract.authorization.*` in the SDK, the
 > dashboard, or the YAML contract. Only this LLM-service family has a CLI
-> command; the rest was never exposed here.
+> command.
 
 ### Tools
 
@@ -229,16 +264,17 @@ zarel runtime records delete tickets 42
 `GET /runtime/events/stream`) to the terminal — one event per line. It buffers
 between the stream and the printer in a bounded ring (`--buffer-size`, default
 1024); if you fall behind, the oldest events drop and a count is reported on
-stderr. Press Ctrl-C to stop (the stream is torn down cleanly). The other
-subcommands manage webhook subscriptions.
+stderr. Press Ctrl-C to stop (the stream is torn down cleanly). A conversation's
+turns are shown only for your own sessions. The other subcommands manage webhook
+subscriptions.
 
 ```bash
 zarel runtime events tail                                   # stream live events until Ctrl-C
 zarel runtime events tail --buffer-size 256 --format table  # bounded buffer; tabular output
-zarel runtime events tail --last-event-id evt-42            # resume from a known SSE id
+zarel runtime events tail --last-event-id evt-42            # say where you stopped; the server replays nothing
 zarel runtime events tail --no-reconnect                    # stop on a transient disconnect
 
-zarel runtime events subscribe -e app.requested -u https://example.com/hook
+zarel runtime events subscribe -e environment.requested -u https://example.com/hook
 zarel runtime events list --format table
 zarel runtime events delete <subscriptionId>
 ```
@@ -250,11 +286,16 @@ zarel runtime events delete <subscriptionId>
 zarel runtime state-machine events --entity tickets
 zarel runtime state-machine events --instance <uuid>
 
-# Transition requests — pending list + resolution
-zarel runtime state-machine pending --role credit_analyst
-zarel runtime state-machine approve <id> --notes "Looks good"
-zarel runtime state-machine reject <id> --notes "Insufficient justification"
+# Approval requests — pending list + resolution
+zarel runtime approval-requests pending --role credit_analyst
+zarel runtime approval-requests approve <id> --notes "Looks good"
+zarel runtime approval-requests reject <id> --notes "Insufficient justification"
+# A request is a transition, or a write a headless flow held for a human (kind: write);
+# approving a held write whose record changed fails with approval_request_superseded
 ```
+
+A request past its deadline (`expires_at`, from the `approval.timeout_seconds`) cannot be approved
+or rejected: the command fails with `approval_request_expired`, and the request is `expired`.
 
 ### Actions
 
@@ -263,12 +304,12 @@ zarel runtime state-machine reject <id> --notes "Insufficient justification"
 zarel runtime actions dispatch bulk_close_pending
 
 # Dispatch a record-scoped action with payload
-zarel runtime actions dispatch cancel_booking --record-id 42 --notes "customer asked" \
+zarel runtime actions dispatch cancel_booking --record-id 42 \
   --payload '{"reason": "billing dispute"}'
 
-# Idempotency key (V1 wire-format pass-through)
+# Carried out once: dispatched again under this key, it writes nothing (64 lowercase hex characters)
 zarel runtime actions dispatch place_order --payload '{"cart_id": 7}' \
-  --idempotency-key "user-supplied-key"
+  --idempotency-key "$(printf 'cart-7' | sha256sum | cut -d' ' -f1)"
 ```
 
 ### State machine replay
@@ -297,49 +338,48 @@ zarel runtime entities recompute orders
 
 ### Spec (contract document)
 
-`zarel contract spec apply` replaces `import` (mode-aware: `upsert` or
-`replace` with optional optimistic concurrency via `--expected-hash`).
+`zarel contract spec apply` publishes a contract in one of two modes, `upsert` (the default) or
+`replace`, with optional optimistic concurrency via `--expected-base`: the deployed base, one
+token over the version, its labels and every row a document declares, so a publication that
+moved any of them since the diff refuses the apply.
 `zarel contract spec diff` emits a Markdown diff vs the deployed spec — exit
 code 1 on differences per `git diff` convention so CI can gate on it.
 
 ```bash
 # Read-only diff vs deployed spec (markdown default; JSON via --format json)
-zarel contract spec diff ./contract.yaml
+zarel contract spec diff ./contract.yaml --replaces all
 
-# Apply atomically with gating + optimistic concurrency
-zarel contract spec snapshot --format json | jq -r .spec_hash > .deployed.hash
+# Publish with optimistic concurrency, over the base the diff you reviewed was read against: its
+# JSON carries `base`, and `--base-only` prints only that of a preview
+zarel contract spec diff ./contract.yaml --replaces all --format json > reviewed.json
 zarel contract spec apply ./contract.yaml \
-  --mode replace \
-  --expected-hash "$(cat .deployed.hash)" \
-  --require-no-breaking
+  --replaces all \
+  --expected-base "$(jq -r .base reviewed.json)"
 
 # Plan as ceiling: grants exceeding the plan envelope are
-# STRIPPED (reported in stripped_grants[] + audited). When more than 10
-# would be stripped the publish/apply fails 422 unless forced:
-zarel contract spec apply ./contract.yaml --mode upsert --force
+# STRIPPED (reported in stripped_grants[] + audited). When more than the
+# server's threshold would be stripped the publish/apply fails 422 unless forced:
+zarel contract spec apply ./contract.yaml --replaces entities,flows --force
 
 # Print the deployed contract snapshot
 zarel contract spec snapshot --format yaml --output deployed.yaml
 ```
-
-`zarel contract spec apply --mode upsert` replaces the deprecated
-`zarel contracts import`.
 
 ### Authorization introspection
 
 ```bash
 # Effective authorizations of the authenticated actor: roles (+ implicit
 # `self`), manageable contract sections, runtime system actions, and
-# per-entity record permissions — derived by the same resolvers the
-# enforcement paths use. Self-scoped: no actor parameter exists.
+# per-entity record permissions — computed by the same rules that
+# enforce them. Self-scoped: no actor parameter exists.
 zarel runtime authorizations effective
 ```
 
 ### Trace observability
 
 Every conversation turn and action dispatch mints a `trace_id` (`trc_<26-char
-ULID>`). An originator gate restricts visibility to the
-trace's originator and superusers; everyone else sees a 404
+ULID>`). Only the trace's originator and superusers can see a
+trace; everyone else sees a 404
 indistinguishable from a genuine miss.
 
 ```bash
@@ -357,7 +397,8 @@ zarel runtime trace query --outcome refused --all --format json
 ### Trace replay and signed bundles
 
 ```bash
-# Re-run deterministic governance stages against the proposed spec.
+# Re-run the deterministic governance stages — against the spec the trace ran
+# under, or with --against-current-spec against the deployed one.
 # Exit 1 on any divergence — useful in CI as a regression gate.
 zarel runtime trace replay trc_01J4Z000000000000000000000 --against-current-spec
 
@@ -365,7 +406,7 @@ zarel runtime trace replay trc_01J4Z000000000000000000000 --against-current-spec
 zarel runtime trace bundle trc_01J4Z000000000000000000000 --output incident.tar.gz
 
 # Fetch the public trust-keys manifest for offline verification
-zarel trust-keys fetch acme-prod.zarel.io --output ./trust-keys.json
+zarel trust-keys fetch acme.example --output ./trust-keys.json
 
 # Verify a bundle without runtime access (signature + content hashes
 # + optional replay attestation reproduction)
@@ -379,7 +420,10 @@ cryptographic hash-chain plus its signed checkpoints. It auto-detects an audit
 bundle (the presence of `events.json`), recomputes the chain from the raw event
 content, validates the checkpoint signatures against the published trust keys,
 and reports any tampering at the exact sequence position. No runtime access is
-needed — only the bundle and the operator's public key.
+needed — only the bundle and the operator's trust-keys manifest. Each key in the
+manifest declares the one thing it may attest: a `checkpoint` key verifies
+checkpoints, a `bundle` key verifies the bundle's manifest signature, and a key
+with no declared purpose is refused for both.
 
 **External timestamp anchoring.** When the bundle carries
 `anchors.json` (RFC 3161 TSA anchors over the checkpoints' Merkle roots), pass
@@ -390,12 +434,20 @@ store), and reports the **anchored range vs. the un-anchored tail** with a
 freshness note. The honest boundary: this proves **anti-backdating**
 (checkpoints provably existed before the TSA-attested time) — *not*
 unconditional anti-rewrite, content veracity, non-equivocation, or revocation.
+Two options check more: `--witness-policy <path>` verifies transparency-log non-equivocation
+against a named witness policy, and `--revocation strict` requires every anchored or renewal token
+to carry a positive non-revocation proof (the default, `lenient`, reports what it could not prove).
 Omitting `--tsa-roots` leaves the chain verdict unchanged and reports anchoring
 as *"present but NOT verified"* (never silently anchored); a tampered anchor
 exits non-zero.
 
 ```bash
-# Pull an evidence bundle for a tenant's state-machine (or flows) hash-chain
+# Pull an evidence bundle for one of a tenant's nine hash-chains
+# (state_machine | flows | channels | confirmations | approval_requests | budgets |
+#  decisions | publications | payments; `budgets` is every turn a `hard` conversation
+#  ceiling refused, `decisions` every verdict and its outcome, `publications` every
+#  publication of the contract and who approved it, `payments` every request made of
+#  a payment provider and how it was settled)
 # (gated by `view_traces`; → GET /runtime/audit/{log}/evidence, SDK
 #  `client.runtime.audit.evidence('state_machine')`).
 zarel audit evidence state_machine --output audit-evidence.tar.gz
@@ -408,26 +460,96 @@ zarel audit evidence flows --from 1 --to 50000 --output audit-evidence.tar.gz
 # a PEM of pinned RFC 3161 TSA roots to also verify external anchoring.
 zarel verify ./audit-evidence.tar.gz --keys ./trust-keys.json --tsa-roots ./tsa-roots.pem
 
-#   ✓ Audit chain ... verified and attested.   (covered seq + checkpoints verified)   → exit 0
-#   ⚠ ... internally consistent but UNATTESTED  (chain valid, no checkpoint yet)        → exit 0
-#   ✗ Audit chain verification FAILED           (e.g. "seq 42: event_hash_mismatch")    → exit 1
+#   ✓ Audit chain ... verified and attested.    (a checkpoint signs up to the last event) → exit 0
+#   ✓ ... verified; attested only up to seq N   (and "Not attested: seq N+1..M")         → exit 0
+#   ⚠ ... internally consistent but UNATTESTED  (no checkpoint signs any of it)          → exit 1
+#   ✗ Audit chain verification FAILED           (e.g. "seq 42: event_hash_mismatch")     → exit 1
 #   ✓ Anchored by an independent TSA through <genTime> ...  (with --tsa-roots)
 #   ✗ Anchoring verification FAILED             (tampered anchor/token/path)            → exit 1
 ```
 
-### Audit log row listing
+**What decided each event.** Every event cites the version of the contract that decided it. The
+bundle carries the canonical bytes of each version cited (`versions.json`) and the tenant's
+`publications` chain with its checkpoints (`publications/`), which records each version going
+live and who approved it. `zarel verify` recomputes every version's SHA-256 from its bytes,
+verifies the publications chain on its own checkpoints — as the bundle's tenant's `publications`
+chain — and believes only what a checkpoint signs: an approval appended after the last checkpoint
+approves nothing until one signs it (`publication_unattested`). It then joins the two: for each version, the
+events that ran under it and how it went live — approved section by section (who, in which role,
+four-eyes or as the only approver) or published without approval. A version whose bytes do not
+match, a cited version the bundle does not carry or no publication made live, and an approval a
+publication names that the chain does not record, each fail at its position (exit 1). On the
+`decisions` chain, every admitted verdict with no recorded outcome is listed as open.
 
-`zarel audit list <log>` browses the rows of a tenant's privacy-preserving audit
-table — `binding_violations` (blocked field-binding parameter-injection
+```bash
+#   Decisions: 1 contract version(s) cited, 1 resolved offline to their bytes.
+#     4f0c1a2b3c4d — 412 event(s) from seq 1
+#       approved (timezone: bea as approver, four-eyes), proposed by ann, publications seq 3
+#     Publications chain attested seq 1..3.
+#   ✗ events seq 7: version_not_published (9a8b7c6d5e4f)                                  → exit 1
+```
+
+**What nothing else wrote.** A bundle also carries the segment of the deployment's `custody` chain
+that covers its interval (`custody/`): the observations of who may do what in the database, and the
+comparisons of the live contract tables with the version in force. `zarel verify` recomputes that chain,
+checks its checkpoints against the deployment's published key of purpose `custody` (a tenant checkpoint
+key attests none of it), and replays the observations: two observations of one applied bootstrap that
+differ are drift in the interval, named to its section. A segment whose chain, signature or replay does
+not verify fails the bundle (exit 1). The chain names no tenant: a comparison that found tables moved with
+no publication names the tenant by an opaque reference, and the bundle carries the reference of its own
+tenant only (`custody/reference.json`), so a comparison that names it is printed and does not fail the
+bundle: it is a fact the deployment recorded.
+
+```bash
+#   Custody: 14 observation(s) and 14 comparison(s) of the contract tables, seq 120..147 attested by 3 checkpoint(s) of the custody key.
+#     No comparison named this tenant: its contract tables moved with no publication at none of the 14 instants compared.
+#   ✗ Custody drift between observations 1f2e3d4c and 5a6b7c8d with no bootstrap between: acl   → exit 1
+```
+
+### Checking a bundle against heads published earlier
+
+A tenant can publish its chains' signed heads to `public` (its contract grants `read_checkpoints`
+to `public`). Anyone can then pin them, with no account, through the tenant's anonymous session —
+and a bundle exported later over a rewritten chain cannot match them, even when the bundle's own
+checkpoints were re-signed over the rewrite.
+
+```bash
+# Pin the published heads (every page; no events, no actors).
+ZAREL_TENANT=my-company zarel audit checkpoints state_machine --anonymous -o checkpoints.json
+
+# Later: the bundle must agree with every published head inside its range.
+zarel verify ./audit-evidence.tar.gz --keys ./trust-keys.json --checkpoints ./checkpoints.json
+#   ✓ Agrees with 3 published head(s); 1 published head(s) fall outside this bundle.   → exit 0
+#   ✗ Published heads verification FAILED: seq 42: published_head_mismatch            → exit 1
+```
+
+It also fails when a published head was signed by a key that is not a `checkpoint` key, when the
+published run is broken, when the bundle carries an event past a published terminal checkpoint,
+and when no published head falls inside the bundle (nothing was checked). Each published page's TSA
+anchoring is verified the same way a bundle's is, with `--tsa-roots`.
+
+### Coverage
+
+`zarel audit coverage --from <instant> --to <instant> [--anonymous]` reads the tenant's coverage
+report over a window of at most 31 days (`--to` is exclusive): for each table the report lists
+(`tables[]`), how many writes it recorded and how many a hash-chain event of the same transaction
+attests, then the totals. It needs `read_coverage`; `--anonymous` reads it with no account where
+the tenant grants `read_coverage` to `public`.
+
+### Audit log listing
+
+`zarel audit list <log>` browses the entries of a tenant's privacy-preserving audit
+logs — `binding_violations` (blocked field-binding parameter-injection
 attempts) or `topic_refusals` (blocked regulatory-boundary refusals).
 Newest-first, cursor-paginated, gated by the `view_traces` runtime-system action (an unauthorized actor or an unknown log
-gets an opaque 404). Each row exposes only a SHA-256 hash + a deterministic
-PII-mask of the offending value — never the raw value (it is never stored).
+gets an opaque 404). Each entry exposes only a SHA-256 hash + a deterministic
+PII-mask of the offending value — never the raw value (the server never keeps it).
 Wraps `client.runtime.audit.list(log, params)` (→ `GET /runtime/audit/{log}`).
 
 Distinct from `audit evidence <log>` above: that downloads a signed
-tamper-evidence bundle for an **event hash-chain** (`state_machine` | `flows`);
-this lists the **audit row-tables** (`binding_violations` | `topic_refusals`).
+tamper-evidence bundle for an **event hash-chain** (`state_machine` | `flows` |
+`channels` | `confirmations` | `approval_requests` | `budgets`);
+this lists the two **privacy-preserving audit logs** (`binding_violations` | `topic_refusals`).
 
 ```bash
 # Blocked binding violations, filtered (newest first):
@@ -445,21 +567,50 @@ zarel audit list topic_refusals --category investment_advice --reason matched
 zarel audit list topic_refusals --from 2026-06-01 --all --format json
 ```
 
+### Receipts
+
+`zarel receipts list` lists the authenticated caller's **own** governance receipts: every
+refusal, binding violation and validation violation recorded against them, normalized into
+one shape (`id`, `signal`, `created_at`, `trace_id`, `proof`, `detail`). It is always scoped
+to the caller, so it needs no `view_traces`; `audit list` above is the tenant-wide view
+for operators. A receipt's `proof` carries a SHA-256 hash and a masked form of the offending
+input and, where recorded, the contract version it was judged under, never the raw value.
+Newest-first, cursor-paginated. Wraps `client.runtime.receipts.list(params)`
+(→ `GET /runtime/receipts`).
+
+```bash
+# Every receipt of mine (newest first):
+zarel receipts list
+
+# One signal (refusal | binding_violation | validation_violation):
+zarel receipts list --signal refusal
+
+# The receipts of one conversation or request:
+zarel receipts list --trace-id 3f2b0c1e-…
+
+# Filters + pagination + output format:
+#   --from/--to <iso8601>   inclusive created_at bounds
+#   --limit <n>             page size (1–100, default 50)
+#   --cursor <opaque>       continuation cursor from a previous page
+#   --all                   auto-paginate across cursors (--limit = page size)
+#   -f, --format <fmt>      table (default) | json | yaml
+zarel receipts list --from 2026-06-01 --all --format json
+```
+
 ### Dry-run quantification
 
 Async replay of historical traffic against a proposed spec.
-Concurrency is capped per tenant (default 1, configurable per plan tier
-through the tenant's resource limits).
+The number of dry-runs a tenant may run at once is capped; cancelling one frees its slot.
 
 ```bash
 # Submit + watch (polls until terminal)
-zarel contract spec dry-run ./contracts/support.candidate.yaml \
+zarel contract spec dry-run ./contracts/support.candidate.yaml --replaces all \
   --replay-window 30d --format markdown --watch
 
 # Or submit, then poll separately
-zarel contract spec dry-run ./contracts/support.candidate.yaml --replay-window 7d
-zarel contract spec dry-run get rep_<id>
-zarel contract spec dry-run cancel rep_<id>      # release the cap counter
+zarel contract spec dry-run ./contracts/support.candidate.yaml --replaces all --replay-window 7d
+zarel contract spec dry-run-report rep_<id>
+zarel contract spec dry-run-cancel rep_<id>      # frees the slot
 ```
 
 ### Imports
@@ -471,21 +622,25 @@ zarel runtime imports snapshot ./tenant.data.json --mode restore --validation-mo
 
 ## Output Formats
 
-All list/get commands support `--format`:
+Commands that print a result take `-f, --format`:
 
-- **`table`** (default) — Human-readable columnar output
+- **`table`** — Human-readable columnar output
 - **`json`** — Machine-readable JSON
 - **`yaml`** — YAML-style output
 
-Pipe-friendly: no color when stdout is not a TTY.
+The default differs per command (`--help` shows it): most lists default to `table`, most single-record
+reads and writes to `json`. `contract spec diff`, `dry-run` and `dry-run-report` take `markdown`
+or `json` instead.
+
+Output carries no ANSI color, so it pipes cleanly.
 
 ## Exit Codes
 
-| Code | Meaning     |
-| ---- | ----------- |
-| `0`  | Success     |
-| `1`  | API error   |
-| `2`  | Usage error |
+| Code | Meaning |
+| ---- | ------- |
+| `0`  | Success |
+| `1`  | An API or network error, an invalid argument or option, or a failed check: `verify` found a problem, `contract spec diff` found differences, `runtime trace replay` diverged, or a watched dry-run failed |
+| `2`  | A usage error a command detects itself (e.g. `config` with an unknown key, or `state-machine events` without exactly one of `--entity` / `--instance`) |
 
 ## Development
 

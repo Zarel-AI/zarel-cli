@@ -6,3 +6,8 @@ export function parseIntegerOption(value: string, optionName: string): number {
     }
     return Number(value);
 }
+
+/** An optional inclusive `seq` bound of a hash chain: a non-negative integer, or absent. */
+export function parseSeqOption(raw: string | undefined, flag: string): number | undefined {
+    return raw === undefined ? undefined : parseIntegerOption(raw, flag);
+}

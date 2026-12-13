@@ -4,12 +4,13 @@
  * `zarel contract assistant ...` — conversational contract authoring.
  *
  * Thin wrappers over `client.contract.assistant.*` (the contract-plane
- * conversational authoring surface). Reads/stages via conversation; the SOLE
+ * conversational authoring surface). Reads/stages via conversation, and `changeset label`
+ * rewrites a staged rule's label in the changeset; the SOLE
  * contract-mutation path is `changeset apply`, which REQUIRES `--base-hash`
  * (deliberate out-of-band consent over a known base).
  */
 
-import { Command, InvalidArgumentError } from 'commander';
+import { Command } from 'commander';
 import { createClient } from '../../client';
 import { handleCommandError } from '../../error-handler';
 import { parseOutputFormat } from '../../parsers/output-format';
@@ -46,7 +47,7 @@ export function registerAssistantCommands(program: Command): void {
     const conversation = assistant.command('conversation').description('Converse with the assistant');
     conversation
         .command('send')
-        .description('Send one conversational turn (stages; never applies)')
+        .description('Send one conversational turn and wait for it to settle (stages; never applies)')
         .requiredOption('--session <key>', 'Session key from `assistant session create`')
         .requiredOption('--message <text>', 'The message to send')
         .option('--llm-service <name>', 'Per-turn LLM service override')
@@ -56,13 +57,16 @@ export function registerAssistantCommands(program: Command): void {
             try {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
-                const res = await client.contract.assistant.conversationSend({
+                // The turn is answered `202` once kept and worked after: `ask` is the SDK's one wait for it to settle.
+                const { turn } = await client.contract.assistant.ask({
                     session_key: opts.session,
                     message: opts.message,
                     ...(opts.llmService !== undefined ? { llm_service: opts.llmService } : {}),
                     ...(opts.locale !== undefined ? { locale: opts.locale } : {}),
                 });
-                printOutput(res, format);
+                printOutput(turn, format);
+                // A turn refused or interrupted after it was kept settles `failed`: the exit says so, as the runtime's does.
+                if (turn.state === 'failed') process.exitCode = 1;
             } catch (err) {
                 handleCommandError(err);
             }
@@ -87,27 +91,40 @@ export function registerAssistantCommands(program: Command): void {
     changeset
         .command('apply <id>')
         .description('Apply the changeset — the sole contract-mutation path (one version bump)')
-        .requiredOption('--base-hash <version>', 'The base the changeset was staged on (consent over a known base)')
-        .option('--reject-breaking', 'Block the apply if it contains breaking changes')
-        .option('--max-changes <n>', 'Block the apply if it exceeds this many changes', (v) => {
-            const n = Number.parseInt(v, 10);
-            if (Number.isNaN(n) || n < 0) throw new InvalidArgumentError('must be a non-negative integer.');
-            return n;
-        })
+        .requiredOption('--base <base>', 'The base the changeset was staged on, as `changeset get` answers it (consent over a known base)')
         .option('--force', 'Apply even if plan-ceiling grants would be stripped')
         .option('-f, --format <format>', 'Output format', 'table')
-        .action(async (id: string, opts: { baseHash: string; rejectBreaking?: boolean; maxChanges?: number; force?: boolean; format: string }) => {
+        .action(async (id: string, opts: { base: string; force?: boolean; format: string }) => {
             try {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
-                const gating = {
-                    ...(opts.rejectBreaking ? { reject_breaking_changes: true } : {}),
-                    ...(opts.maxChanges !== undefined ? { max_changes: opts.maxChanges } : {}),
-                };
                 const res = await client.contract.assistant.applyChangeset(id, {
-                    base_hash: opts.baseHash,
-                    ...(Object.keys(gating).length > 0 ? { gating } : {}),
+                    base: opts.base,
                     ...(opts.force ? { force: true } : {}),
+                });
+                printOutput(res, format);
+            } catch (err) {
+                handleCommandError(err);
+            }
+        });
+
+    // The person's words for a staged rule's label: its name, and the text for the person the
+    // rule refuses or holds, in every language. `changeset get` shows the platform's.
+    changeset
+        .command('label <id> <entity> <check>')
+        .description('Write what a staged rule tells the people it stops, in English and Spanish')
+        .requiredOption('--en-label <text>', 'The rule\'s name, in English')
+        .requiredOption('--en-text <text>', 'The text for the person the rule refuses or holds, in English')
+        .requiredOption('--es-label <text>', 'The rule\'s name, in Spanish')
+        .requiredOption('--es-text <text>', 'The text for the person the rule refuses or holds, in Spanish')
+        .option('-f, --format <format>', 'Output format', 'table')
+        .action(async (id: string, entity: string, check: string, opts: { enLabel: string; enText: string; esLabel: string; esText: string; format: string }) => {
+            try {
+                const format = parseOutputFormat(opts.format);
+                const client = createClient();
+                const res = await client.contract.assistant.putCheckLabels(id, entity, check, {
+                    en: { label: opts.enLabel, description: opts.enText },
+                    es: { label: opts.esLabel, description: opts.esText },
                 });
                 printOutput(res, format);
             } catch (err) {

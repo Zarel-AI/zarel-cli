@@ -118,7 +118,7 @@ export function registerEmbeddingCredentialCommands(program: Command): void {
 
     cmd
         .command('unset <name>')
-        .description('Remove a declared service\'s embedding credential (soft-delete + sensitive wipe)')
+        .description('Remove a declared service\'s embedding credential (the stored secret is wiped)')
         .action(async (name: string) => {
             try {
                 const client = createClient();

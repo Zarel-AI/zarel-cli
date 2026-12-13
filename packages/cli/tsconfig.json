@@ -1,12 +1,13 @@
 {
-    // SELF-CONTAINED ON PURPOSE — every option is stated here rather than inherited, because this
-    // repository is a release of this directory and nothing above it: a config that reached upward
-    // would resolve to a file its readers do not have.
+    // SELF-CONTAINED ON PURPOSE — every option is stated here rather than inherited from a shared
+    // base config, so the package builds on its own and this file is the whole answer to how it is
+    // compiled.
     //
     // `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` are the three that
     // decide how much this package is actually checked. They are asserted here rather than assumed,
     // so that reading this file tells you the answer.
     "compilerOptions": {
+        "types": ["node", "jest"],
         "target": "ES2022",
         "lib": [
             "ES2022"
