@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
 import { Zarel } from '@zarel-ai/sdk';
-import type { Interceptors } from '@zarel-ai/sdk';
+import { thrownTextOf } from '@zarel-ai/sdk';
+import type { Interceptors, ZarelOptions } from '@zarel-ai/sdk';
 import {
-    resolveRuntimeToken,
-    resolveContractToken,
+    resolveApplication,
+    resolveContractApiKey,
+    resolveRuntimeApiKey,
     resolveTenant,
-    resolveBaseUrl,
-    resolveContractBaseUrl,
 } from './auth';
+import { loadConfig } from './config';
+import { warnRetiredCredentials } from './retired-credentials';
+import { LoginSession, SignInRequiredError } from './token-providers';
 
 /**
  * When `ZAREL_DEBUG` is set, log each HTTP attempt to stderr via the SDK's request
@@ -22,42 +25,52 @@ export function debugInterceptors(): Interceptors | undefined {
         onRequest: (ctx): void => write(`→ ${ctx.method} ${ctx.url} (attempt ${ctx.attempt})`),
         onResponse: (ctx): void => write(`← ${ctx.status} ${ctx.url} (attempt ${ctx.attempt})`),
         onError: (ctx): void => write(
-            `✗ ${ctx.method} ${ctx.url} (attempt ${ctx.attempt}): ${ctx.error instanceof Error ? ctx.error.message : String(ctx.error)}`,
+            `✗ ${ctx.method} ${ctx.url} (attempt ${ctx.attempt}): ${thrownTextOf(ctx.error)}`,
         ),
     };
 }
 
 /**
- * The CLI's resolved client options. Token fields are plain strings (the CLI
- * resolves a static token from env/config, never a provider), and the shape is
- * assignable to the SDK's `ZarelOptions`.
+ * A token provider that refuses: no application is configured whose provider the CLI could ask.
+ * Thrown when a request needs the credential, so a command that never calls a plane is unaffected.
  */
-interface CliClientOptions {
-    tenant?: string;
-    runtimeToken?: string;
-    contractToken?: string;
-    runtimeBaseUrl?: string;
-    contractBaseUrl?: string;
-    interceptors?: Interceptors;
-    apiVersion?: string;
+function unconfigured(): () => Promise<string> {
+    return () => Promise.reject(new SignInRequiredError(
+        'No application is configured to sign in to. Run `zarel config set tenant <application>` (or set ZAREL_BASE_URL), then `zarel login`.',
+    ));
 }
 
-/** Compose the SDK client options from the resolved CLI config + env. */
-export function buildClientOptions(): CliClientOptions {
+/**
+ * Compose the SDK client options from the resolved CLI config + env.
+ *
+ * Each plane's credential is, in order: that plane's API key from the environment, which the SDK
+ * exchanges itself; else a token PROVIDER over the stored login (`zarel login`), which refreshes
+ * from the refresh token and holds access tokens in memory only. The MCP server is a resource of
+ * its own, so `runtime.mcp` gets a provider for it — an API key's token never reaches it.
+ * Nothing is read until a request asks: the providers read the credentials file on first use.
+ */
+export function buildClientOptions(): ZarelOptions {
+    warnRetiredCredentials(loadConfig());
     const tenant = resolveTenant();
-    const runtimeToken = resolveRuntimeToken();
-    const contractToken = resolveContractToken();
-    const runtimeBaseUrl = resolveBaseUrl();
-    const contractBaseUrl = resolveContractBaseUrl();
+    const application = resolveApplication();
+    const runtimeApiKey = resolveRuntimeApiKey();
+    const contractApiKey = resolveContractApiKey();
     const interceptors = debugInterceptors();
     const apiVersion = process.env.ZAREL_API_VERSION;
 
+    const login = application.issuer === undefined
+        ? undefined
+        : new LoginSession(application.issuer, application.runtimeResource);
+    const provider = (resource: string): (() => Promise<string>) =>
+        (login === undefined ? unconfigured() : login.provider(resource));
+
     return {
         ...(tenant !== undefined ? { tenant } : {}),
-        ...(runtimeToken !== undefined ? { runtimeToken } : {}),
-        ...(contractToken !== undefined ? { contractToken } : {}),
-        ...(runtimeBaseUrl !== undefined ? { runtimeBaseUrl } : {}),
-        ...(contractBaseUrl !== undefined ? { contractBaseUrl } : {}),
+        runtimeBaseUrl: application.runtimeBaseUrl,
+        contractBaseUrl: application.contractBaseUrl,
+        ...(runtimeApiKey !== undefined ? { runtimeApiKey } : { runtimeToken: provider(application.runtimeResource) }),
+        ...(contractApiKey !== undefined ? { contractApiKey } : { contractToken: provider(application.contractResource) }),
+        mcpToken: provider(application.mcpResource),
         ...(interceptors !== undefined ? { interceptors } : {}),
         ...(apiVersion !== undefined && apiVersion !== '' ? { apiVersion } : {}),
     };
@@ -65,4 +78,19 @@ export function buildClientOptions(): CliClientOptions {
 
 export function createClient(): Zarel {
     return new Zarel(buildClientOptions());
+}
+
+/**
+ * The client a reader uses: the stored credential, or — with `anonymous` — the SDK's anonymous
+ * client, which opens the tenant's anonymous session on the runtime host it resolves and renews it.
+ */
+export function readerClient(anonymous: boolean | undefined): Zarel {
+    const options = buildClientOptions();
+    if (!anonymous) return new Zarel(options);
+    const {
+        runtimeToken: _runtimeToken, contractToken: _contractToken,
+        runtimeApiKey: _runtimeApiKey, contractApiKey: _contractApiKey, mcpToken: _mcpToken,
+        ...rest
+    } = options;
+    return Zarel.anonymous(rest);
 }

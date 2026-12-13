@@ -8,7 +8,7 @@ import { parseIntegerOption } from '../../parsers/numeric-options';
 import { parseOutputFormat } from '../../parsers/output-format';
 import { printOutput } from '../../printers/output';
 
-const TRACE_OUTCOMES: ReadonlyArray<TraceOutcome> = ['executed', 'refused', 'awaiting_human_decision', 'failed'];
+const TRACE_OUTCOMES: ReadonlyArray<TraceOutcome> = ['executed', 'refused', 'awaiting_human_decision', 'failed', 'unknown'];
 
 function parseOutcome(value: string): TraceOutcome {
     if (!(TRACE_OUTCOMES as ReadonlyArray<string>).includes(value)) {
@@ -29,7 +29,7 @@ export function registerTraceQueryCommand(traceCmd: Command): void {
         .option('--user <name>', 'Filter by originating user name')
         .option('--from <iso8601>', 'Lower bound (inclusive) on started_at')
         .option('--to <iso8601>', 'Upper bound (inclusive) on completed_at')
-        .option('--outcome <outcome>', 'Filter by outcome (executed | refused | awaiting_human_decision | failed)')
+        .option('--outcome <outcome>', 'Filter by outcome (executed | refused | awaiting_human_decision | failed | unknown)')
         .option('--limit <n>', 'Max results per page (1–500, default 50)')
         .option('--cursor <opaque>', 'Continuation cursor from a previous page')
         .option('--all', 'Fetch every page (auto-paginate across cursors); --limit becomes the page size')

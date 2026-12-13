@@ -111,6 +111,20 @@ describe('records command', () => {
         });
     });
 
+    it('a bulk import prints the job it was accepted as and does not fail the exit', async () => {
+        mockRecords.bulk.mockResolvedValueOnce({ id: '7a1f3c2e-0d4b-4c8a-9e6f-2b5d8c1a4e70', operation: 'records/bulk', state: 'queued' });
+        const program = new Command();
+        registerRecordsCommands(program);
+        const before = process.exitCode;
+        try {
+            await program.parseAsync(['records', 'bulk', 'tickets', '--items', '[{"data":{"title":"bug"}}]'], { from: 'user' });
+            expect(process.exitCode).toBe(before);
+            expect(printOutput).toHaveBeenCalledWith(expect.objectContaining({ operation: 'records/bulk' }), 'json');
+        } finally {
+            process.exitCode = before;
+        }
+    });
+
     it('delete calls with entity and coerced ID', async () => {
         const program = new Command();
         registerRecordsCommands(program);

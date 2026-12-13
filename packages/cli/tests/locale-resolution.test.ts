@@ -31,7 +31,7 @@ const mockEntities = {
 };
 const mockTools = {
     list: jest.fn().mockResolvedValue({ success: true }),
-    mcp: jest.fn().mockResolvedValue({ success: true }),
+    mcp: { list: jest.fn().mockResolvedValue({ success: true }) },
     call: jest.fn().mockResolvedValue({ success: true }),
 };
 jest.mock('../src/client', () => ({
@@ -122,11 +122,11 @@ describe('CLI locale resolution', () => {
             expect(mockTools.list).toHaveBeenCalledWith({ locale: 'es' });
         });
 
-        it('forwards --locale flag to tools mcp too', async () => {
+        it('forwards --locale flag to tools mcp list too', async () => {
             const program = new Command();
             registerToolsCommands(program);
-            await program.parseAsync(['node', 'zarel', 'tools', 'mcp', '--locale', 'es']);
-            expect(mockTools.mcp).toHaveBeenCalledWith({ locale: 'es' });
+            await program.parseAsync(['node', 'zarel', 'tools', 'mcp', 'list', '--locale', 'es']);
+            expect(mockTools.mcp.list).toHaveBeenCalledWith({ locale: 'es' });
         });
     });
 });

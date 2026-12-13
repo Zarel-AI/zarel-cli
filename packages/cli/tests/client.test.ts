@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
-// G4/G5 CLI payoff — debug request logging via interceptors + ZAREL_API_VERSION.
+// Debug request logging via interceptors + ZAREL_API_VERSION.
 import { buildClientOptions, debugInterceptors } from '../src/client';
 
 jest.mock('../src/config', () => ({
@@ -8,7 +8,7 @@ jest.mock('../src/config', () => ({
     loadConfig: jest.fn().mockReturnValue({}),
 }));
 
-const ENV_KEYS = ['ZAREL_DEBUG', 'ZAREL_API_VERSION', 'ZAREL_TENANT', 'ZAREL_RUNTIME_TOKEN', 'ZAREL_CONTRACT_TOKEN', 'ZAREL_BASE_URL', 'ZAREL_CONTRACT_API_URL'];
+const ENV_KEYS = ['ZAREL_DEBUG', 'ZAREL_API_VERSION', 'ZAREL_TENANT', 'ZAREL_RUNTIME_API_KEY', 'ZAREL_CONTRACT_API_KEY', 'ZAREL_BASE_URL', 'ZAREL_CONTRACT_API_URL'];
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {

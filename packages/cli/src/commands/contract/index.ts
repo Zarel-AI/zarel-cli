@@ -5,6 +5,7 @@ import { registerContractSpecCommands } from '../contracts';
 import { registerEntitiesCommands } from '../entities';
 import { registerAuthLlmServiceCommands } from '../auth-llm-service';
 import { registerAssistantCommands } from './assistant';
+import { registerLabelsCommands } from './labels';
 
 /**
  * `zarel contract ...` — contract-plane commands.
@@ -21,4 +22,5 @@ export function registerContractCommands(program: Command): void {
     registerEntitiesCommands(contractGroup);
     registerAuthLlmServiceCommands(contractGroup);
     registerAssistantCommands(contractGroup);
+    registerLabelsCommands(contractGroup);
 }

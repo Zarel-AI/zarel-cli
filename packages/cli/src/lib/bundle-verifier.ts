@@ -9,7 +9,8 @@
  * Steps:
  *   1. Extract the .tar.gz archive into an in-memory file map.
  *   2. Parse `manifest.json` and `manifest.sig`.
- *   3. Resolve the signing kid against the supplied trust-keys manifest.
+ *   3. Resolve the signing kid against the supplied trust-keys manifest, and refuse
+ *      it unless the manifest declares it a `bundle` key.
  *   4. Verify the Ed25519 signature over canonical-JSON manifest bytes.
  *   5. Verify each `content_hashes[path]` matches the file's sha256.
  *
@@ -40,9 +41,13 @@ export type VerifyErrorCode =
     | 'kid_revoked'
     | 'kid_expired'
     | 'kid_not_yet_valid'
+    | 'kid_wrong_purpose'
     | 'signature_invalid'
     | 'content_hash_mismatch'
     | 'trust_keys_invalid';
+
+/** The purpose a trust key must declare to verify a bundle manifest. */
+export const BUNDLE_KEY_PURPOSE = 'bundle';
 
 interface ExtractedFiles {
     readonly entries: Map<string, Uint8Array>;
@@ -86,20 +91,28 @@ export async function verifyBundle(input: VerifyInput): Promise<VerifyResult> {
     }
 
     // Resolve kid in the trust-keys manifest.
-    const tk = input.trustKeysManifest as { keys?: Array<{ kid?: string; public_key_b64?: string; valid_from?: string | null; valid_until?: string | null; revoked_at?: string | null }> };
+    const tk = input.trustKeysManifest as { keys?: Array<{ kid?: string; purpose?: string; public_key_b64?: string; valid_from?: string | null; valid_until?: string | null; revoked_at?: string | null }> };
     if (!tk?.keys || !Array.isArray(tk.keys)) {
         return { ok: false, code: 'trust_keys_invalid', message: 'trust-keys manifest missing keys[]' };
     }
-    const keyEntry = tk.keys.find((k) => k.kid === signature.kid);
+    const entries = tk.keys.filter((k) => k.kid === signature.kid);
+    const keyEntry = entries[0];
     if (!keyEntry || !keyEntry.public_key_b64) {
         return { ok: false, code: 'kid_unknown', message: `Bundle signed with kid=${signature.kid} but no matching public key in the trust-keys file.` };
+    }
+    // A manifest signature verifies ONLY against a key declared a BUNDLE key. The deployment
+    // signs checkpoints with a separate key, and a key with no declared purpose is trusted for
+    // nothing. Every entry for the kid must say `bundle`, so one key listed under both purposes
+    // cannot pass by being read first.
+    if (entries.some((k) => k.purpose !== BUNDLE_KEY_PURPOSE)) {
+        return { ok: false, code: 'kid_wrong_purpose', message: `Key ${signature.kid} is not published as a bundle-signing key (purpose ${JSON.stringify(keyEntry.purpose ?? null)}); a bundle manifest verifies only against a key whose purpose is "bundle".` };
     }
     // Scheduled validity window (valid_from / valid_until). Same honest-
     // rotation cutoff as revoked_at below — `signed_at` is operator-controlled,
     // so it orders honest retirements but does not defend against a compromised
     // key. A windowed key with no signed_at
-    // cannot be placed inside its window, so it is a hard fail (the legitimate
-    // BundleSigner always emits signed_at).
+    // cannot be placed inside its window, so it is a hard fail (a legitimately
+    // signed bundle always carries signed_at).
     if (keyEntry.valid_from || keyEntry.valid_until) {
         if (!signature.signed_at) {
             // Fail closed, but name the bound that cannot be cleared: an upper
@@ -120,7 +133,7 @@ export async function verifyBundle(input: VerifyInput): Promise<VerifyResult> {
         // pre-revocation signing via `signature.signed_at`. An absent
         // `signed_at` is a hard fail — the verifier cannot establish that
         // the bundle pre-dates the revocation moment, so it must reject.
-        // The legitimate `BundleSigner` always emits `signed_at`; bundles
+        // A legitimately signed bundle always carries `signed_at`; bundles
         // arriving without it are malformed or crafted to bypass this
         // check.
         if (!signature.signed_at) {
@@ -173,9 +186,8 @@ async function extractTarGz(bytes: Uint8Array): Promise<ExtractedFiles> {
             const chunks: Buffer[] = [];
             // `c` is left to inference on purpose. `tar-stream` 3 is built on `streamx`, whose
             // types declare a `data` payload as `unknown` — annotating it `Buffer` is rejected
-            // there, and this tree never saw it because its hoisted node_modules resolves
-            // different types than the ones this package DECLARES. A byte stream yields Buffers;
-            // the assertion says so once, where inference cannot.
+            // there. A byte stream yields Buffers; the assertion says so once, where inference
+            // cannot.
             stream.on('data', (c) => chunks.push(c as Buffer));
             stream.on('end', () => {
                 const data = new Uint8Array(Buffer.concat(chunks));

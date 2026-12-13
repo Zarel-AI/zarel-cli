@@ -213,7 +213,7 @@ describe('renderNonEquivocation: honest, floor-gated label + overclaim guard', (
         expect(text).toMatch(/EU\/EEA/i);
     });
 
-    it('sub-floor ⇒ G2-degrade label with reason, NONE of the forbidden vocabulary, exit ok', () => {
+    it('sub-floor ⇒ anchor-only degraded label with reason, NONE of the forbidden vocabulary, exit ok', () => {
         const { stdout, stderr, ok } = renderNonEquivocation(run({ cosigners: [W_EU, W_US] }));
         expect(ok).toBe(true);
         const text = [...stdout, ...stderr].join('\n');

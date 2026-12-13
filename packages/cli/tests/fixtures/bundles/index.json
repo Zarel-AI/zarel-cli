@@ -6,9 +6,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_ff41cb12900dcb56",
+                    "kid": "k_e1e14f8e3e9fb0e1",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "_0HLEpANy1YnDLzZlEgobH08M6VYVufqXovWql_5zlc"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "4eFPjj6fsOHok_tlDqD2DkzTrm7KyGAjxb7GAkqS518"
+                },
+                {
+                    "kid": "k_d997ecddb495217b",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "2Zfs3bSVIXvlOihfn_O0wwsa957A16-5f9oO8M1Lifk"
                 }
             ]
         }
@@ -20,9 +27,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_d69562ab547dd07b",
+                    "kid": "k_1f268238aa250c47",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "1pViq1R90HseyrThZB_JQDgnxNjajg5hPd81FPo-5YM"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "HyaCOKolDEfMNa-Lu7B53hZFqt7woGzAEdBKfUQUvqY"
+                },
+                {
+                    "kid": "k_27afefab49acc6f7",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "J6_vq0msxvefiKyp5OayYhf_FaNeRGhKmtZcxWF1Jow"
                 }
             ]
         }
@@ -34,9 +48,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_5141bf8b3651be54",
+                    "kid": "k_4dfc74be15702d88",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "UUG_izZRvlSQLQfskZomr9guFuBX0CtabEMWgKSmmQ4"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "Tfx0vhVwLYgZszSCJnTF10vr-6RkSpJ8ZqVlIrFNrsM"
+                },
+                {
+                    "kid": "k_600294753e107da2",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "YAKUdT4QfaLPiwW_jfHmblwkY1UHm8oEfFcZk4hsNMI"
                 }
             ]
         }
@@ -48,9 +69,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_868a2e4558c10a94",
+                    "kid": "k_5fefc9b4c53ba95a",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "hoouRVjBCpTxPI9wh5bIFnb4g-GJG7-dJUtEKbbpsz0"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "X-_JtMU7qVoxD6D9oYMLICgkSlSGGRyw61Q8sUPnMNE"
+                },
+                {
+                    "kid": "k_7b0c546ad784f1e1",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "ewxUateE8eE0irco7tdhXr-L2yxhKrEfu9VzUllTCp8"
                 }
             ]
         }
@@ -62,9 +90,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_0dbf2c87480ec90d",
+                    "kid": "k_faad5c1851794e48",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "Db8sh0gOyQ29bx9F7V_PkeFkDJONSrm-9yrJinmpOJU"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "-q1cGFF5Tkggf-eTa26ZBTApPPGLF0CNM6y-L3GQCkA"
+                },
+                {
+                    "kid": "k_60ada746374c0101",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "YK2nRjdMAQGxAszn-TF45_IsbGFXgpCqMRCZTUDjA6g"
                 }
             ]
         }
@@ -76,9 +111,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_a15b1399048a24ef",
+                    "kid": "k_c14bcd953c6f3312",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "oVsTmQSKJO_cmvd9ou6WUQDYhvp7spYFCuByniUh2cU"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "wUvNlTxvMxLwm44qXqfxgxTMQeBxRqJHWeOpTs2558M"
+                },
+                {
+                    "kid": "k_3e6955ec3d692c7b",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "PmlV7D1pLHtocgmPtXexwoxENObxOOVyennqaME__iA"
                 }
             ]
         }
@@ -90,9 +132,16 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_ed126b5b6228ff50",
+                    "kid": "k_33d5ba84e5ba3445",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "7RJrW2Io_1CKOHkZLimj43usXDk9Du1PAsZV653gb6U"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "M9W6hOW6NEXUPUjmnPS1UFTT9-feOE0tSp05-zYuNT4"
+                },
+                {
+                    "kid": "k_2a4f6f119e1fc3e4",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "Kk9vEZ4fw-RRnaan6YCEP-du3DI2UYOS55I_Qe6tvJE"
                 }
             ]
         }
@@ -104,9 +153,453 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_0b56315d5dee6b4a",
+                    "kid": "k_c13f13f316a758d6",
                     "algorithm": "Ed25519",
-                    "public_key_b64": "C1YxXV3ua0oXAzn8vmFfNTdfbZbkGVC25hoHcnuM6q4"
+                    "purpose": "checkpoint",
+                    "public_key_b64": "wT8T8xanWNYjiX6IK1Z3HHL-h91BmGTn_EobFZJofA8"
+                },
+                {
+                    "kid": "k_038a08208ed3af5c",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "A4oIII7Tr1xCZbYHPkrBvblz4rAN8SvozBkZzM7HlpY"
+                }
+            ]
+        }
+    },
+    "checkpointed-tail": {
+        "describes": "five events, of which a checkpoint signs the first three: seq 4..5 are hash-consistent and attested by no signature, so the verdict reports them apart from what is attested",
+        "archive": "checkpointed-tail.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_695021a578536dd1",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "aVAhpXhTbdHzv6oE33gV1JW3kxWAaPSe-z6pWw4Orh8"
+                },
+                {
+                    "kid": "k_a7eab85bbc1d98ae",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "p-q4W7wdmK6jW8sReYiqvU-06aPA1lHNJKdxOhRGjP8"
+                }
+            ]
+        }
+    },
+    "decided-clean": {
+        "describes": "four state-machine events citing a version the bundle carries, made live by a four-eyes approval the publications chain records and a checkpoint signs: every event resolves to its bytes and its approval",
+        "archive": "decided-clean.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_e0ec80055b314611",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "4OyABVsxRhGPu3E_8DfsoiSjwhzkv54G-uIpPrcYAjc"
+                },
+                {
+                    "kid": "k_36a0221a0eae5865",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "NqAiGg6uWGWrDNzbnf8ELyxxlDd-kOXoCa01vKTSZ4A"
+                }
+            ]
+        }
+    },
+    "decided-altered-version": {
+        "describes": "decided-clean with the carried version's bytes altered: they no longer hash to the version the events cite",
+        "archive": "decided-altered-version.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_ef3e0b5332a8112a",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "7z4LUzKoESqIbtatHmL6NeBeRzClaVCcVUBvPXyQU90"
+                },
+                {
+                    "kid": "k_811bee0d0bc45858",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "gRvuDQvEWFhx4HgeH5TVYFGR4lBG3wAGB1Imop5oqVE"
+                }
+            ]
+        }
+    },
+    "decided-unresolved": {
+        "describes": "decided-clean carrying no version at all: the version every event cites resolves to no bytes",
+        "archive": "decided-unresolved.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_5e2f30406add5d85",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "Xi8wQGrdXYVqLsbouBayyGrIkYiViLMLS0rybpEJY2U"
+                },
+                {
+                    "kid": "k_3af6b2766938492a",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "Ovaydmk4SSrwrrDrH9zysUj9sfWRmmch0m1O98OuOfo"
+                }
+            ]
+        }
+    },
+    "decided-dropped-approval": {
+        "describes": "decided-clean whose publications chain lost the approval, rebuilt and re-signed so the chain verifies: the publication still names bea's four-eyes approval, and nothing records it",
+        "archive": "decided-dropped-approval.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_447a3fbfa550c4c7",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "RHo_v6VQxMfuGYyjyaOBNmgcauMS4nrkOhipBm6Usj4"
+                },
+                {
+                    "kid": "k_f8ac431972d5a624",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "-KxDGXLVpiR-86-35Vsr198vm0-UDqkXUGm7fd35nLE"
+                }
+            ]
+        }
+    },
+    "decided-unattested-approval": {
+        "describes": "decided-clean whose publications checkpoint signs only the proposal: bea's approval and the version going live are the unsigned tail, what whoever writes the chain could append, so neither is believed",
+        "archive": "decided-unattested-approval.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_15157305596273b3",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "FRVzBVlic7OjdmFhf7YIt_vRapzOBZoyHYI95zIZU6U"
+                },
+                {
+                    "kid": "k_750c0efd5beffb4b",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "dQwO_Vvv-0uNgZIlv4IOPsYMAPBZZtZnMxeH--U8MDw"
+                }
+            ]
+        }
+    },
+    "decided-foreign-publications": {
+        "describes": "decided-clean carrying ANOTHER tenant's publications chain, checkpoint-signed for that tenant, in which the same version was approved: it is not this bundle's chain, whatever its signatures say",
+        "archive": "decided-foreign-publications.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_ec7b20168214be92",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "7HsgFoIUvpJ5hUJP5CDB98JJBR_Kaz1hNSzYoEmvfSo"
+                },
+                {
+                    "kid": "k_ad2a4996642c1aa0",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "rSpJlmQsGqBXEpcycI-PjyDNr-TOBa55yQ3uUn7zcqE"
+                }
+            ]
+        }
+    },
+    "decided-nothing-cited": {
+        "describes": "four events that cite no version, beside a publications chain no checkpoint signs yet (a tenant the sweep has not reached): nothing depends on that chain, so it is reported and does not fail the bundle",
+        "archive": "decided-nothing-cited.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_0692ee68773d6375",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "BpLuaHc9Y3UC8q7cipV-Vi4wUsJiZY-0_oAyyctE_DM"
+                },
+                {
+                    "kid": "k_27dc866d603014f6",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "J9yGbWAwFPZRR0s1jTOec_yvZ-j2X6D946kAnBf_5b4"
+                }
+            ]
+        }
+    },
+    "decided-altered-plan": {
+        "describes": "decided-clean with the carried plan's bytes altered: they no longer hash to the plan the publication was proposed, approved and made live with (ADR-0150 D2)",
+        "archive": "decided-altered-plan.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_adf3e789cd0f3feb",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "rfPnic0PP-u3K1eaJzskF7T1A438QKWLQ0ygxgdZXPc"
+                },
+                {
+                    "kid": "k_25cbd2feb5f643bb",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "JcvS_rX2Q7tJzoULjr7OIscHpRM-u-HRG3TdmMf54g4"
+                }
+            ]
+        }
+    },
+    "decided-approval-of-another-plan": {
+        "describes": "decided-clean whose approval, rebuilt and re-signed, names another plan than the one proposed, carried too: bea approved something other than what ann proposed",
+        "archive": "decided-approval-of-another-plan.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_7dca95e23e78181c",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "fcqV4j54GBxZ1Ozkrt7_DzxRPXWTdq60pOn8XCDNcF8"
+                },
+                {
+                    "kid": "k_249587e118982f1d",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "JJWH4RiYLx1pxYWPsRdnwtMROtoQ4_H7wAiQYgbDR0Q"
+                }
+            ]
+        }
+    },
+    "decided-dropped-outcome": {
+        "describes": "a decisions chain whose second admitted verdict lost its outcome, rebuilt and re-signed: the verdict is open",
+        "archive": "decided-dropped-outcome.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_65d12e9b745957bc",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "ZdEum3RZV7zQhzvrUW1zOYCbo5q7uoLPwGTt65-Ard0"
+                },
+                {
+                    "kid": "k_c2263dc324d59a0a",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "wiY9wyTVmgohdJFAHHqpl9YdJhyRkgEz3i569ep-Qu4"
+                }
+            ]
+        }
+    },
+    "published-agree": {
+        "describes": "four events and their checkpoint, with the same checkpoint PUBLISHED beside them: the bundle agrees with the published head",
+        "archive": "published-agree.tgz",
+        "published": "published-agree.published.json",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_8891b9050cd545b1",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "iJG5BQzVRbERlfAlQ0Qt1J0YFcS86GPNwfTQw6eJ5Uo"
+                },
+                {
+                    "kid": "k_f55f50b1a9c7a436",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "9V9QsanHpDZeQvuhEGbRERqsJZenz56Bw91X0TAogAw"
+                }
+            ]
+        }
+    },
+    "published-rewrite": {
+        "describes": "the REWRITE: four events with seq 2 edited and every hash after it recomputed, under a checkpoint the same key signed over the rewritten head — so the bundle verifies on its own — beside the head that key PUBLISHED over the original chain. Only the published head refuses it",
+        "archive": "published-rewrite.tgz",
+        "published": "published-rewrite.published.json",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_05b8964da1c93bd2",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "BbiWTaHJO9K99hycn_539qb260MnbShBm5_R2IVj8Mw"
+                },
+                {
+                    "kid": "k_36edadee0452711c",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "Nu2t7gRScRxELa0r4-8FAFfWqNGglSoOUVk4elg_o6M"
+                }
+            ]
+        }
+    },
+    "custody-clean": {
+        "describes": "four events with their checkpoint, carrying a segment of the custody chain (seq 5..8: two observations and two comparisons that name no tenant of this bundle) signed by a key of purpose `custody`, and this tenant's own reference",
+        "archive": "custody-clean.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_40db2cb9da37a329",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "QNssudo3oyk7aROFcBuo-YnhRgRhsbfa4gnjHHnC_Z0"
+                },
+                {
+                    "kid": "k_3cd0c5a56a3c37de",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "PNDFpWo8N971e0E1o2zD5z3i1lwQcwFEo9qm6pLvhPw"
+                },
+                {
+                    "kid": "k_66c9a44eb39a8132",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "ZsmkTrOagTK2T_Bt6zCRmjJ2_x_8RHsZ3NvtNiPXU4k"
+                }
+            ]
+        }
+    },
+    "custody-own-drift": {
+        "describes": "custody-clean whose second comparison names THIS tenant's reference with its `roles` table moved and no publication: a fact the deployment recorded, reported to the auditor and not a failure of the bundle",
+        "archive": "custody-own-drift.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_6968602d60127f5c",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "aWhgLWASf1wN5g-nl1nR1OpmuQI64Q1Gb4jdFbH6NMk"
+                },
+                {
+                    "kid": "k_b022060ead540869",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "sCIGDq1UCGkfDsT5g031L8guVTgisw0TUiPmH5M8lig"
+                },
+                {
+                    "kid": "k_ff9cd403387115c6",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "_5zUAzhxFcZDMHIQBBMUFDDICe8qknFEBhF3TL7oyqs"
+                }
+            ]
+        }
+    },
+    "custody-replay-drift": {
+        "describes": "a custody segment signed under the custody key whose second observation moved the hash with no bootstrap between and no change of the applied sha: the replay names the `acl` section as drift in the interval",
+        "archive": "custody-replay-drift.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_47cfdc30b0c2e464",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "R8_cMLDC5GR1d5dbhIv3sdlRLd3baqbGJ-hxVmAi16E"
+                },
+                {
+                    "kid": "k_c19aa26d8d66d9d3",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "wZqibY1m2dNiyuAUvCSyX-BJ7M77M1mXWybkFqRy5lQ"
+                },
+                {
+                    "kid": "k_99be141c7cc88e8a",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "mb4UHHzIjop_sYp6NlCg0mpCMY6N5M_tBsBLUrcstOQ"
+                }
+            ]
+        }
+    },
+    "custody-bootstrap-moves-hash": {
+        "describes": "custody-replay-drift with the move recorded as a bootstrap of another applied sha: a declaration changed on purpose, which replays clean",
+        "archive": "custody-bootstrap-moves-hash.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_26028e005b882ddc",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "JgKOAFuILdzYbXdIUaZpp2ph8lqmtPotj17U11ITp8A"
+                },
+                {
+                    "kid": "k_3b792a37a097a8f8",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "O3kqN6CXqPiSO52dydV8bio6JYwNecKYjysKt3bKSdA"
+                },
+                {
+                    "kid": "k_b4b45ce93de4b1ee",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "tLRc6T3kse4WLsre0s08STSAnWjR6G6IJHBF4ST-coU"
+                }
+            ]
+        }
+    },
+    "custody-wrong-key": {
+        "describes": "a custody segment whose checkpoint was signed with the tenant CHECKPOINT key: the signature is valid and the purpose is not the custody chain's, so it attests nothing",
+        "archive": "custody-wrong-key.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_63f26d9c1ce1977b",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "Y_JtnBzhl3sqabhNsWbHm0Si0UxlKYNXSutINGSaGIs"
+                },
+                {
+                    "kid": "k_810104d6ff38ad74",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "gQEE1v84rXTHjbLiyBeenSwWrugHzCT_yVZ3Xg8Y2hQ"
+                },
+                {
+                    "kid": "k_856b2c54d4591fc6",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "hWssVNRZH8as_7V-635ENrgDbQ1kClgNI0n2Nt16kkg"
+                }
+            ]
+        }
+    },
+    "custody-edited-event": {
+        "describes": "custody-clean with a comparison edited after the checkpoint signed the segment, the manifest re-signed so integrity passes: the custody chain's own hashes are what refuse it",
+        "archive": "custody-edited-event.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_58852f3359b50381",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "WIUvM1m1A4G1T7SlZNOwFTRjOI7ABD6QBsn0_1I-ZfA"
+                },
+                {
+                    "kid": "k_5f51a9c34be9b230",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "X1Gpw0vpsjAl6ckc9T4GNVtBsIOp_wR4-OaX9NDR8UY"
+                },
+                {
+                    "kid": "k_3622dc20c8a52ffc",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "NiLcIMilL_yfUb4CYbeGrsg64T7asDaPDlYqy2QuQZ0"
                 }
             ]
         }

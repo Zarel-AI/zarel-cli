@@ -11,9 +11,9 @@ import { printOutput } from '../printers/output';
 /**
  * `zarel actions ...` — canonical runtime action surface.
  *
- * Faithful-layer wrapper around `client.runtime.actions.dispatch()`. Resolves the
- * named YAML action server-side and dispatches through the existing entity-
- * intent path, preserving authorization + validation + state-machine gates.
+ * Wraps `client.runtime.actions.dispatch()`. The server resolves the named YAML
+ * action and dispatches it as an entity intent, under the same authorization,
+ * validation and state-machine checks as any other intent.
  * The response carries `resolved_via_action: <name>` for telemetry attribution.
  */
 export function registerActionsCommands(program: Command): void {
@@ -25,13 +25,11 @@ export function registerActionsCommands(program: Command): void {
         .command('dispatch <name>')
         .description('Dispatch the action whose YAML name is <name>')
         .option('-r, --record-id <id>', 'Record id (required for read/update/delete verbs)')
-        .option('-n, --notes <text>', 'Free-form notes captured server-side')
         .option('-p, --payload <json>', 'Payload as JSON object (forwarded to the entity intent)')
-        .option('-k, --idempotency-key <key>', 'Idempotency key (V1 wire-format pass-through)')
+        .option('-k, --idempotency-key <key>', 'Idempotency key, 64 lowercase hex characters: a write dispatched again under it is carried out once')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (name: string, opts: {
             recordId?: string;
-            notes?: string;
             payload?: string;
             idempotencyKey?: string;
             format: string;
@@ -48,10 +46,8 @@ export function registerActionsCommands(program: Command): void {
                 const client = createClient();
                 const response = await client.runtime.actions.dispatch(name, {
                     ...(recordIdParsed !== undefined ? { record_id: recordIdParsed } : {}),
-                    ...(opts.notes !== undefined ? { notes: opts.notes } : {}),
                     ...(payload !== undefined ? { payload } : {}),
-                    ...(opts.idempotencyKey !== undefined ? { idempotency_key: opts.idempotencyKey } : {}),
-                });
+                }, opts.idempotencyKey !== undefined ? { idempotencyKey: opts.idempotencyKey } : undefined);
                 printOutput(response, format);
             } catch (err) {
                 handleCommandError(err);

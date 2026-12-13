@@ -1,0 +1,29 @@
+{
+    "log": "state_machine",
+    "pages": [
+        {
+            "log": "state_machine",
+            "checkpoints": [
+                {
+                    "tenant_name": "demo-tenant",
+                    "log_name": "state_machine",
+                    "seq": 4,
+                    "head_hash": "6haFuDzBA6y4i4xQetB9BpKvu-6cN1ublw2ObDN8XuU",
+                    "prev_checkpoint_hash": null,
+                    "checkpoint_hash": "kfrUYLOY5wh9C40JV-M8Ud59nxguzx8fvOpFJzXz1Hs",
+                    "window_id": "2026061400",
+                    "kid": "k_8891b9050cd545b1",
+                    "signature_b64": "J1l149Sm7p20yanPVtvyLstJd349A39Y9nZZCYg7HMPaQs--rVlpAzJj5s_N8CO01zt9RMwXbdPNYqrh0e92AA",
+                    "signed_at": "2026-06-14T01:00:00.000Z"
+                }
+            ],
+            "anchors": {
+                "schema_version": 1,
+                "merkle_scheme": "rfc6962",
+                "window_anchors": [],
+                "inclusions": []
+            },
+            "next_cursor": null
+        }
+    ]
+}

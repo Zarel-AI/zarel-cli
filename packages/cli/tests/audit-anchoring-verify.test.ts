@@ -62,7 +62,7 @@ describe('anchoring verification', () => {
     it('a later un-anchored checkpoint is reported as the un-anchored tail', () => {
         const cps = checkpoints();
         cps.push({
-            tenant_name: 'demo_tenant', log_name: 'state_machine', seq: 3,
+            tenant_name: 'demo-tenant', log_name: 'state_machine', seq: 3,
             head_hash: 'x', prev_checkpoint_hash: null, checkpoint_hash: 'unanchored_cp_hash',
             window_id: '2026061414', kid: 'k1', signature_b64: 'sig', signed_at: '2026-06-14T14:00:00.000Z',
         });
@@ -103,13 +103,13 @@ describe('anchoring verification', () => {
         expect(verifyAnchoring(anchors(), checkpoints(), strangerRoot, 'lenient').status).toBe('failed');
     });
 
-    it('QI: an absent merkle_scheme → failed (no path trusted for an unlabelled tree)', () => {
+    it('an absent merkle_scheme → failed (no path trusted for an unlabelled tree)', () => {
         const a = clone(anchors());
         delete a.merkle_scheme;
         expect(verifyAnchoring(a, checkpoints(), pinnedRoots(), 'lenient').status).toBe('failed');
     });
 
-    it('QI: an unrecognised merkle_scheme → failed (built under a different construction)', () => {
+    it('an unrecognised merkle_scheme → failed (built under a different construction)', () => {
         const a = clone(anchors());
         a.merkle_scheme = 'legacy-concat-sha256';
         expect(verifyAnchoring(a, checkpoints(), pinnedRoots(), 'lenient').status).toBe('failed');
@@ -186,7 +186,7 @@ describe('renewal chain verification + conditional LTV label', () => {
     const windowId = (): string => anchors().window_anchors![0]!.window_id;
     // `now` within the fixture TSA cert validity (default mock-TSA notAfter 2030-01-01).
     const NOW = new Date('2026-06-14T14:00:00.000Z');
-    // G2.5 over-claim guard — 'long-term' is LEGITIMATE here (RFC 4998 IS long-term),
+    // Over-claim guard — 'long-term' is LEGITIMATE here (RFC 4998 IS long-term),
     // so it is NOT forbidden; the absolute/coverage over-claims are.
     const OVERCLAIM = ['forever', 'tamper-proof', 'permanent', 'valid for years', 'revocation', 'revoked', 'ocsp', 'crl', 'non-repudiation'];
 
@@ -198,7 +198,7 @@ describe('renewal chain verification + conditional LTV label', () => {
 
     it('composeLtvBound emits the CONDITIONAL label for a real renewal (depth ≥ 2)', () => {
         // The verdict→label generation, gated directly (a depth-2 record needs a TSA to
-        // mint the renewal token — covered end-to-end in audit-tsa renew-verify.test.ts;
+        // mint the renewal token — covered end-to-end in `@zarel-ai/audit-tsa`;
         // here we gate the honest wording the CLI emits from it).
         const ltv = composeLtvBound(2, '2030-01-01T00:00:00.000Z', 0, NOW.toISOString()) ?? '';
         expect(ltv).toContain('long-term validity');
@@ -215,8 +215,8 @@ describe('renewal chain verification + conditional LTV label', () => {
         expect(composeLtvBound(0, '', 0, NOW.toISOString())).toBeUndefined(); // no renewals ⇒ no LTV claim
     });
 
-    it('CR-3: an anchor-only record (never renewed) makes NO false LTV claim', () => {
-        // A depth-1 EvidenceRecord (e.g. emitted by G2.6 for revocation on a never-renewed
+    it('an anchor-only record (never renewed) makes NO false LTV claim', () => {
+        // A depth-1 EvidenceRecord (e.g. one carrying revocation data for a never-renewed
         // window) must NOT be reported as "re-timestamped through a renewal chain".
         const out = verifyAnchoring(withEvidenceRecord(), checkpoints(), pinnedRoots(), 'lenient', NOW);
         expect(out.status).toBe('verified');
@@ -230,14 +230,14 @@ describe('renewal chain verification + conditional LTV label', () => {
         expect(out.status).toBe('failed');
     });
 
-    it('an expired anchor record (cert lapsed, NOT tampered) does NOT fail the bundle — reverts to the G2 anchor', () => {
+    it('an expired anchor record (cert lapsed, NOT tampered) does NOT fail the bundle — reverts to its TSA anchor', () => {
         // now past the fixture TSA cert notAfter (mock-TSA default 2030-01-01): the record
         // verifies with tsa_cert_expired (operational lapse, not a tamper). The bundle stays
-        // verified and the window remains G2-anchored (per-window isolation).
+        // verified and the window remains TSA-anchored (per-window isolation).
         const NOW_LAPSED = new Date('2031-06-01T00:00:00.000Z');
         const out = verifyAnchoring(withEvidenceRecord(), checkpoints(), pinnedRoots(), 'lenient', NOW_LAPSED);
         expect(out.status).toBe('verified'); // NOT 'failed' — an expiry is not tampering
-        expect((out.report?.attestations.length ?? 0)).toBeGreaterThan(0); // still G2-anchored
+        expect((out.report?.attestations.length ?? 0)).toBeGreaterThan(0); // still TSA-anchored
     });
 });
 
@@ -253,7 +253,7 @@ describe('revocation verification + conditional revocation label', () => {
     const anchorToken = (): Buffer => Buffer.from(firstAnchor().tsa_token_b64, 'base64');
     const windowId = (): string => firstAnchor().window_id;
     const NOW = new Date('2026-06-14T14:00:00.000Z');
-    // G2.6 over-claims: revocation/ocsp/crl vocab is now LEGITIMATE; the ABSOLUTE
+    // Over-claims: revocation/ocsp/crl vocabulary is LEGITIMATE here; the ABSOLUTE
     // framings are forbidden.
     const REVOCATION_OVERCLAIM = ['can never be revoked', 'permanently valid', 'revocation-proof', 'forever', 'tamper-proof', 'non-repudiation'];
 
@@ -280,20 +280,20 @@ describe('revocation verification + conditional revocation label', () => {
         expect(bound).toContain('0/1');
         expect(bound).toContain('NOT non-equivocation');
         expect(bound.toLowerCase()).toContain('certificate-status');
-        // CR-3: an anchor-only revocation record must NOT also claim long-term validity.
+        // An anchor-only revocation record must NOT also claim long-term validity.
         expect(out.report?.ltvBound).toBeUndefined();
     });
 
     it('the rendered revocation label carries no absolute over-claim', () => {
         const out = verifyAnchoring(withRevocation(), checkpoints(), pinnedRoots(), 'lenient', NOW);
         const text = renderAnchoring(out).stdout.join('\n').toLowerCase();
-        expect(text).toContain('revocation'); // the legitimate G2.6 vocabulary IS present now
+        expect(text).toContain('revocation'); // the legitimate revocation vocabulary IS present
         for (const phrase of REVOCATION_OVERCLAIM) {
             expect(text).not.toContain(phrase);
         }
     });
 
-    it('QI (strict): an uncaptured non-revocation proof fails the compliance policy; lenient tolerates the SAME bundle', () => {
+    it('strict: an uncaptured non-revocation proof fails the compliance policy; lenient tolerates the SAME bundle', () => {
         const strict = verifyAnchoring(withRevocation(), checkpoints(), pinnedRoots(), 'strict', NOW);
         // The anchor itself verified (per-window isolation) — the policy failure is per-window.
         expect(strict.status).toBe('verified');

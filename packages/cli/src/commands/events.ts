@@ -18,7 +18,7 @@ export function registerEventsCommands(program: Command): void {
     eventsCmd
         .command('subscribe')
         .description('Create a new webhook event subscription')
-        .requiredOption('-e, --event <name>', 'Event name to subscribe to (e.g. app.requested)')
+        .requiredOption('-e, --event <name>', 'Event name to subscribe to (e.g. environment.requested)')
         .requiredOption('-u, --url <url>', 'Webhook URL to receive event payloads')
         .option('-s, --secret <secret>', 'Shared secret for webhook signature verification')
         .option('-f, --format <format>', 'Output format', 'json')
@@ -60,7 +60,7 @@ export function registerEventsCommands(program: Command): void {
         .command('tail')
         .description('Stream live tenant events to the terminal (Ctrl-C to stop)')
         .option('-b, --buffer-size <n>', 'Bounded buffer capacity; oldest events drop on overflow', '1024')
-        .option('--last-event-id <id>', 'Resume the stream from a known SSE event id')
+        .option('--last-event-id <id>', 'Send this SSE event id as Last-Event-ID; the server replays nothing')
         .option('--no-reconnect', 'Do not reconnect on a transient disconnect (default: reconnect)')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (opts: { bufferSize: string; lastEventId?: string; reconnect: boolean; format: string }) => {

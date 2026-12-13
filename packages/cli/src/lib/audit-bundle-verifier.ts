@@ -6,8 +6,9 @@
  * Two independent checks, both offline, trusting only the supplied trust-keys:
  *   1. Bundle integrity — the existing `verifyBundle` (manifest signature +
  *      content-hash check) proves the bundle wasn't repackaged.
- *   2. Chain verification — the L0 `verifyChain` recomputes the hash-chain from
- *      the RAW event content in events.json and validates the checkpoints. This
+ *   2. Chain verification — `verifyChain` from `@zarel-ai/audit-chain`
+ *      recomputes the hash-chain from the RAW event content in events.json and
+ *      validates the checkpoints. This
  *      is the SINGLE source of chain-verification truth — the CLI does
  *      not reimplement it.
  */
@@ -17,6 +18,15 @@ import { Buffer } from 'node:buffer';
 import * as tar from 'tar-stream';
 import {
     verifyChain,
+    verifyDecisionEvidence,
+    verifyCustodyEvidence,
+    type CustodyEvidenceVerdict,
+    verifyPublishedHeads,
+    CHECKPOINT_SCHEMA_VERSION_SEAL,
+    type CarriedPlan,
+    type CarriedVersion,
+    type DecisionEvidenceReport,
+    type PublishedHeadsVerdict,
     type Verdict,
     type VerifierEventRow,
     type VerifierCheckpoint,
@@ -42,6 +52,13 @@ import {
 } from '@zarel-ai/audit-tsa';
 import { verifyBundle, type VerifyResult } from './bundle-verifier';
 
+/**
+ * The purpose a trust key must declare to sign a checkpoint — the chain's or the transparency
+ * log's. Spelled here rather than imported so this package keeps compiling against every
+ * `@zarel-ai/audit-chain` its range admits; `verifyChain` enforces the same word for the chain.
+ */
+const CHECKPOINT_KEY_PURPOSE = 'checkpoint';
+
 export interface AuditVerifyInput {
     readonly bundleBytes: Uint8Array;
     readonly trustKeysManifest: unknown;
@@ -64,6 +81,13 @@ export interface AuditVerifyInput {
      * `--revocation` flag (default `lenient`) onto this.
      */
     readonly revocationPolicy: RevocationPolicy;
+    /**
+     * Heads the deployment PUBLISHED: the file `zarel audit checkpoints` writes,
+     * `{ log, pages: [{ checkpoints, anchors }] }`. Absent ⇒ no published-heads check. Present ⇒
+     * the bundle must agree with every published head inside its range, and at least one must be
+     * inside it.
+     */
+    readonly publishedCheckpoints?: unknown;
 }
 
 /** A third-party-attested time over a window's checkpoint Merkle root. */
@@ -119,6 +143,116 @@ export interface AuditVerifyResult {
     readonly isAuditBundle: boolean;
     readonly anchoring: AnchoringOutcome;
     readonly nonEquivocation: NonEquivocationOutcome;
+    /** The published-heads check and each published page's anchoring; null when none were given. */
+    readonly publishedHeads: PublishedHeadsOutcome | null;
+    /** Which version decided each event, and who let it run. */
+    readonly decisions: DecisionEvidenceOutcome;
+    /** The deployment's custody chain over the bundle's interval: what "nothing else wrote the contract" rests on. */
+    readonly custody: CustodyOutcome;
+}
+
+/**
+ * The custody chain's segment the bundle carries (ADR-0154). `absent` when the signed manifest does not
+ * vouch for it: reported for what it is, since a bundle built before it carries none. Otherwise the verdict of
+ * the one verifier over it, and the anchoring of its checkpoints, which is judged as the tenant chain's is.
+ */
+export type CustodyOutcome =
+    | { readonly status: 'absent' }
+    | { readonly status: 'empty' }
+    | {
+        readonly status: 'verified' | 'failed';
+        readonly verdict: Extract<CustodyEvidenceVerdict, { status: 'verified' | 'failed' }>;
+        readonly anchoring: AnchoringOutcome;
+        /** Whether the bundle carries the reference it names its own tenant by. */
+        readonly reference: string | null;
+    };
+
+/**
+ * What the bundle says decided its events. `absent` when it carries no versions: a separable
+ * assurance, as anchoring is, reported for what it is rather than failed. Otherwise the join of
+ * every event to its version and the publication that made it live, and the verdict over the
+ * `publications` chain it was read from (the chain itself when the bundle IS that chain).
+ */
+export type DecisionEvidenceOutcome =
+    | { readonly status: 'absent' }
+    | { readonly status: 'verified' | 'failed'; readonly report: DecisionEvidenceReport; readonly publications: Verdict };
+
+export interface PublishedHeadsOutcome {
+    readonly verdict: PublishedHeadsVerdict;
+    readonly anchoring: ReadonlyArray<AnchoringOutcome>;
+}
+
+/** The pages `zarel audit checkpoints` writes, shape-checked: anything else is refused. */
+export function parsePublishedCheckpoints(file: unknown): { log: string; pages: Array<{ checkpoints: CheckpointJson[]; anchors: AnchorsJson }> } {
+    const f = file as { log?: unknown; pages?: unknown } | null;
+    if (typeof f?.log !== 'string' || !Array.isArray(f.pages)) {
+        throw new Error('--checkpoints is not a published-checkpoints file ({ log, pages[] }, as `zarel audit checkpoints` writes).');
+    }
+    const pages = f.pages.map((p: unknown, i: number) => {
+        const page = p as { checkpoints?: unknown; anchors?: unknown } | null;
+        if (!Array.isArray(page?.checkpoints) || typeof page.anchors !== 'object' || page.anchors === null) {
+            throw new Error(`--checkpoints page ${i} carries no checkpoints[] and anchors.`);
+        }
+        page.checkpoints.forEach((c: unknown, j: number) => checkCheckpointEntry(c, `page ${i}, checkpoint ${j}`));
+        return { checkpoints: page.checkpoints as CheckpointJson[], anchors: page.anchors as AnchorsJson };
+    });
+    return { log: f.log, pages };
+}
+
+const CHECKPOINT_STRING_FIELDS = ['tenant_name', 'log_name', 'head_hash', 'checkpoint_hash', 'window_id', 'kid', 'signature_b64', 'signed_at'] as const;
+
+/** One published checkpoint carries every field its signature covers, or the file is refused here. */
+function checkCheckpointEntry(entry: unknown, where: string): void {
+    const c = entry as Record<string, unknown> | null;
+    if (typeof c !== 'object' || c === null) {
+        throw new Error(`--checkpoints ${where} is not an object.`);
+    }
+    for (const field of CHECKPOINT_STRING_FIELDS) {
+        if (typeof c[field] !== 'string' || c[field] === '') {
+            throw new Error(`--checkpoints ${where}: ${field} is missing or not a string.`);
+        }
+    }
+    if (typeof c.seq !== 'number' || !Number.isSafeInteger(c.seq) || c.seq < 0) {
+        throw new Error(`--checkpoints ${where}: seq is not a non-negative integer.`);
+    }
+    if (c.prev_checkpoint_hash !== null && typeof c.prev_checkpoint_hash !== 'string') {
+        throw new Error(`--checkpoints ${where}: prev_checkpoint_hash is neither a string nor null.`);
+    }
+    // The signal of a terminal (V2) checkpoint is `schema_version`, as `toVerifierCheckpoint` reads
+    // it: with it, `terminal.kind` is signed too and must be one of its two values. Without it, a
+    // raw entry's `terminal: false` is ignored, as it is there — but a terminal DESCRIPTOR without its
+    // schema_version is a truncated V2 entry, refused here rather than read as a bad signature.
+    if (c.schema_version === undefined && typeof c.terminal === 'object' && c.terminal !== null) {
+        throw new Error(`--checkpoints ${where}: a terminal checkpoint carries schema_version ${CHECKPOINT_SCHEMA_VERSION_SEAL} and terminal.kind (sealed | empty_chain).`);
+    }
+    if (c.schema_version !== undefined) {
+        const terminal = c.terminal as { kind?: unknown } | null | undefined;
+        if (c.schema_version !== CHECKPOINT_SCHEMA_VERSION_SEAL || typeof terminal !== 'object' || terminal === null
+            || (terminal.kind !== 'sealed' && terminal.kind !== 'empty_chain')) {
+            throw new Error(`--checkpoints ${where}: a terminal checkpoint carries schema_version ${CHECKPOINT_SCHEMA_VERSION_SEAL} and terminal.kind (sealed | empty_chain).`);
+        }
+    }
+}
+
+function toVerifierCheckpoint(c: CheckpointJson): VerifierCheckpoint {
+    return {
+        tenantName: c.tenant_name,
+        logName: c.log_name,
+        seq: c.seq,
+        headHash: fromB64(c.head_hash),
+        prevCheckpointHash: c.prev_checkpoint_hash ? fromB64(c.prev_checkpoint_hash) : null,
+        checkpointHash: fromB64(c.checkpoint_hash),
+        windowId: c.window_id,
+        kid: c.kid,
+        signatureB64: c.signature_b64,
+        signedAt: c.signed_at,
+        // Dual-version dispatch: the SIGNAL is `schema_version`. Only a
+        // V2 checkpoint signed `terminal` into its message, so carry BOTH fields
+        // only when schema_version is present — a stray `terminal` (e.g. a raw
+        // `terminal:false`) on a V1 checkpoint must NOT be folded into the
+        // reconstructed V1 message, or its signature would spuriously fail.
+        ...(c.schema_version !== undefined ? { schemaVersion: c.schema_version, terminal: c.terminal } : {}),
+    };
 }
 
 async function extract(bytes: Uint8Array): Promise<{ entries: Map<string, Buffer>; rootDir: string }> {
@@ -134,9 +268,8 @@ async function extract(bytes: Uint8Array): Promise<{ entries: Map<string, Buffer
             const chunks: Buffer[] = [];
             // `c` is left to inference on purpose. `tar-stream` 3 is built on `streamx`, whose
             // types declare a `data` payload as `unknown` — annotating it `Buffer` is rejected
-            // there, and this tree never saw it because its hoisted node_modules resolves
-            // different types than the ones this package DECLARES. A byte stream yields Buffers;
-            // the assertion says so once, where inference cannot.
+            // there. A byte stream yields Buffers; the assertion says so once, where inference
+            // cannot.
             stream.on('data', (c) => chunks.push(c as Buffer));
             stream.on('end', () => {
                 if (!rootDir && header.name.includes('/')) {
@@ -171,10 +304,10 @@ function coveredPaths(entries: Map<string, Buffer>, rootDir: string): ReadonlySe
 /**
  * The bundle's `<name>`, but ONLY when the signed manifest vouches for it.
  *
- * Two things have to hold, and each one alone was not enough. The file must sit at the archive
- * ROOT: reading it by basename anywhere in the tree let an extra copy placed earlier in the
- * archive — `<root>/anything/events.json` — supply the chain the verdict then described, while
- * integrity reported the root copy it never looked at. And the manifest must LIST it: a file at
+ * Two things have to hold, and neither alone is enough. The file must sit at the archive
+ * ROOT: reading it by basename anywhere in the tree would let an extra copy placed earlier in the
+ * archive — `<root>/anything/events.json` — supply the chain the verdict describes, while
+ * integrity reports the root copy it never looked at. And the manifest must LIST it: a file at
  * the root that `content_hashes` does not name was signed by nobody, so a verdict over it is a
  * statement about bytes the signer never saw.
  */
@@ -191,6 +324,7 @@ function signedEntry(
 function toTrustKeys(manifest: unknown): TrustKey[] {
     type ManifestKey = {
         kid?: string;
+        purpose?: string | null;
         public_key_b64?: string;
         valid_from?: string | null;
         valid_until?: string | null;
@@ -209,6 +343,9 @@ function toTrustKeys(manifest: unknown): TrustKey[] {
             validFrom: k.valid_from ?? null,
             validUntil: k.valid_until ?? null,
             revokedAt: k.revoked_at ?? null,
+            // The declared purpose travels as published; `verifyChain` refuses any key that is
+            // not a checkpoint key, so a missing one is refused there rather than defaulted here.
+            purpose: k.purpose ?? null,
         }));
 }
 
@@ -597,7 +734,7 @@ export function verifyTransparencyLog(
     }
     const logKey = logKeysByKid.get(cp.kid);
     if (!logKey) {
-        return fail(`log signing key "${cp.kid}" is not in the trust-keys manifest`);
+        return fail(`log signing key "${cp.kid}" is not a checkpoint-purpose key in the trust-keys manifest`);
     }
     const note = Buffer.from(cp.note_b64, 'base64url').toString('utf8');
     const checkpoint = verifyCheckpointNote(note, cp.origin, logKey);
@@ -641,7 +778,7 @@ export function verifyTransparencyLog(
         }
         const prevKey = logKeysByKid.get(c.prev.kid);
         if (!prevKey) {
-            return fail(`prev checkpoint signing key "${c.prev.kid}" is not in the trust-keys manifest`);
+            return fail(`prev checkpoint signing key "${c.prev.kid}" is not a checkpoint-purpose key in the trust-keys manifest`);
         }
         const prevNote = Buffer.from(c.prev.note_b64, 'base64url').toString('utf8');
         const prevCp = verifyCheckpointNote(prevNote, cp.origin, prevKey);
@@ -768,6 +905,18 @@ export function parseWitnessPolicy(manifest: unknown): WitnessVerifierPolicy {
     return { name: p.name ?? 'unnamed', origin: p.origin, threshold: p.threshold, witnesses };
 }
 
+/**
+ * The keys that may sign a transparency-log checkpoint, by kid: the CHECKPOINT-purpose keys of the
+ * manifest and no others. The log is signed with the same key as the chain checkpoints; a
+ * bundle key — or a key declaring no purpose — is left out, so a log note it signed
+ * resolves to no key and fails.
+ */
+export function logSigningKeys(trustKeysManifest: unknown): Map<string, Uint8Array> {
+    return new Map(toTrustKeys(trustKeysManifest)
+        .filter((k) => k.purpose === CHECKPOINT_KEY_PURPOSE)
+        .map((k) => [k.kid, fromB64u8(k.publicKeyB64)]));
+}
+
 export async function verifyAuditBundle(input: AuditVerifyInput): Promise<AuditVerifyResult> {
     const integrity = await verifyBundle({ bundleBytes: input.bundleBytes, trustKeysManifest: input.trustKeysManifest });
 
@@ -775,7 +924,11 @@ export async function verifyAuditBundle(input: AuditVerifyInput): Promise<AuditV
     const covered = coveredPaths(entries, rootDir);
     const eventsBytes = signedEntry(entries, rootDir, covered, 'events.json');
     if (!eventsBytes) {
-        return { integrity, verdict: null, isAuditBundle: false, anchoring: { status: 'none', report: null }, nonEquivocation: { status: 'none', report: null } };
+        return {
+            integrity, verdict: null, isAuditBundle: false, anchoring: { status: 'none', report: null },
+            nonEquivocation: { status: 'none', report: null }, publishedHeads: null, decisions: { status: 'absent' },
+            custody: { status: 'absent' },
+        };
     }
 
     const eventsJson = JSON.parse(eventsBytes.toString('utf8')) as EventJson[];
@@ -787,42 +940,228 @@ export async function verifyAuditBundle(input: AuditVerifyInput): Promise<AuditV
     const anchorsJson = anchorsBytes ? (JSON.parse(anchorsBytes.toString('utf8')) as AnchorsJson) : {};
     const anchoring = verifyAnchoring(anchorsJson, checkpointsJson, input.pinnedTsaRoots ?? [], input.revocationPolicy);
 
-    const events: VerifierEventRow[] = eventsJson.map((e) => ({
-        seq: e.seq,
-        prevHash: fromB64(e.prev_hash),
-        eventHash: fromB64(e.event_hash),
-        deletedAt: e.deleted_at ?? null,
-        content: e.content,
-    }));
+    const events: VerifierEventRow[] = eventsJson.map(toVerifierEvent);
 
-    const checkpoints: VerifierCheckpoint[] = checkpointsJson.map((c) => ({
-        tenantName: c.tenant_name,
-        logName: c.log_name,
-        seq: c.seq,
-        headHash: fromB64(c.head_hash),
-        prevCheckpointHash: c.prev_checkpoint_hash ? fromB64(c.prev_checkpoint_hash) : null,
-        checkpointHash: fromB64(c.checkpoint_hash),
-        windowId: c.window_id,
-        kid: c.kid,
-        signatureB64: c.signature_b64,
-        signedAt: c.signed_at,
-        // Dual-version dispatch: the SIGNAL is `schema_version`. Only a
-        // V2 checkpoint signed `terminal` into its message, so carry BOTH fields
-        // only when schema_version is present — a stray `terminal` (e.g. a raw
-        // `terminal:false`) on a V1 checkpoint must NOT be folded into the
-        // reconstructed V1 message, or its signature would spuriously fail.
-        ...(c.schema_version !== undefined ? { schemaVersion: c.schema_version, terminal: c.terminal } : {}),
-    }));
+    const checkpoints: VerifierCheckpoint[] = checkpointsJson.map(toVerifierCheckpoint);
 
     const trustKeys = toTrustKeys(input.trustKeysManifest);
-    const verdict = verifyChain({ events, checkpoints, keys: trustKeys });
+    // Whose chain this must be: the tenant and log the signed manifest names (`audit:<log>`). A chain
+    // consistent in itself but of another tenant or log then fails, rather than verifying as this one.
+    const bundleLogName = integrity.ok && integrity.traceId.startsWith('audit:') ? integrity.traceId.slice('audit:'.length) : '';
+    const expected = integrity.ok && bundleLogName !== '' ? { tenantName: integrity.tenant, logName: bundleLogName } : undefined;
+    const verdict = verifyChain({ events, checkpoints, keys: trustKeys, ...(expected !== undefined ? { expected } : {}) });
 
     // Transparency-log non-equivocation. Window roots come from the
     // TSA window anchors; the log signing key is resolved from the trust-keys manifest by kid
     // (same custody as the chain checkpoints). The witness policy is the DI'd input.
     const windowRootsByIdB64 = new Map((anchorsJson.window_anchors ?? []).map((a) => [a.window_id, a.merkle_root_b64]));
-    const logKeysByKid = new Map(trustKeys.map((k) => [k.kid, fromB64u8(k.publicKeyB64)]));
+    const logKeysByKid = logSigningKeys(input.trustKeysManifest);
     const nonEquivocation = verifyTransparencyLog(anchorsJson.transparency_log, windowRootsByIdB64, logKeysByKid, input.witnessPolicy ?? null);
 
-    return { integrity, verdict, isAuditBundle: true, anchoring, nonEquivocation };
+    // Published heads: the bundle's tenant and log are the ones its signed manifest names
+    // (`audit:<log>`), so a file of another chain's heads is refused head by head as foreign.
+    let publishedHeads: PublishedHeadsOutcome | null = null;
+    if (input.publishedCheckpoints !== undefined) {
+        const file = parsePublishedCheckpoints(input.publishedCheckpoints);
+        const bundleLog = integrity.ok && integrity.traceId.startsWith('audit:') ? integrity.traceId.slice('audit:'.length) : file.log;
+        const bundleTenant = integrity.ok ? integrity.tenant : (eventsJson[0]?.content.tenant_name ?? '');
+        publishedHeads = {
+            verdict: verifyPublishedHeads({
+                tenantName: bundleTenant,
+                logName: bundleLog,
+                events,
+                published: file.pages.flatMap((p) => p.checkpoints.map(toVerifierCheckpoint)),
+                keys: trustKeys,
+            }),
+            anchoring: file.pages.map((p) => verifyAnchoring(p.anchors, p.checkpoints, input.pinnedTsaRoots ?? [], input.revocationPolicy)),
+        };
+    }
+
+    const decisions = verifyDecisions(entries, rootDir, covered, expected, events, verdict, trustKeys);
+
+    const custody = verifyCustody(entries, rootDir, covered, trustKeys, input);
+
+    return { integrity, verdict, isAuditBundle: true, anchoring, nonEquivocation, publishedHeads, decisions, custody };
+}
+
+/**
+ * The custody segment, verified on the custody key and on nothing else: its events recomputed as a chain, its
+ * checkpoints' signatures under a key of purpose `custody`, the replay of its observations (the ONE function the
+ * observer runs), and the comparisons that named THIS bundle's tenant, by the reference the signed manifest carries.
+ */
+function verifyCustody(
+    entries: Map<string, Buffer>,
+    rootDir: string,
+    covered: ReadonlySet<string>,
+    keys: ReadonlyArray<TrustKey>,
+    input: AuditVerifyInput,
+): CustodyOutcome {
+    const eventsJson = signedJson<EventJson[]>(entries, rootDir, covered, 'custody/events.json');
+    if (eventsJson === undefined) return { status: 'absent' };
+    const checkpointsJson = signedJson<CheckpointJson[]>(entries, rootDir, covered, 'custody/checkpoints.json') ?? [];
+    const anchorsJson = signedJson<AnchorsJson>(entries, rootDir, covered, 'custody/anchors.json') ?? {};
+    const reference = signedJson<{ reference?: unknown }>(entries, rootDir, covered, 'custody/reference.json')?.reference;
+    const verdict = verifyCustodyEvidence({
+        events: eventsJson.map(toVerifierEvent),
+        checkpoints: checkpointsJson.map(toVerifierCheckpoint),
+        keys,
+        reference: typeof reference === 'string' ? reference : null,
+    });
+    if (verdict.status === 'empty') return { status: 'empty' };
+    const anchoring = verifyAnchoring(anchorsJson, checkpointsJson, input.pinnedTsaRoots ?? [], input.revocationPolicy);
+    return { status: verdict.status, verdict, anchoring, reference: typeof reference === 'string' ? reference : null };
+}
+
+/**
+ * The lines `zarel verify` prints about the custody chain, and whether they fail it. The chain, its signatures
+ * and the replay fail it; a comparison naming the bundle's own tenant is a FACT the deployment recorded and the
+ * auditor reads, as an unapproved publication is (`renderDecisions`), so it is reported and does not fail it.
+ */
+export function renderCustody(outcome: CustodyOutcome): { stdout: string[]; stderr: string[]; ok: boolean } {
+    if (outcome.status === 'absent') {
+        return { stdout: ['  Custody: this bundle carries no custody chain (the claim that nothing else wrote the contract is not verified).'], stderr: [], ok: true };
+    }
+    if (outcome.status === 'empty') {
+        return { stdout: ['  Custody: the custody chain recorded nothing over this bundle\'s interval (nothing is claimed of the contract layer).'], stderr: [], ok: true };
+    }
+    const { verdict } = outcome;
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const attested = verdict.chain.attestedRange;
+    stdout.push(`  Custody: ${verdict.observations} observation(s) and ${verdict.comparisons} comparison(s) of the contract tables`
+        + `, seq ${attested ? `${attested.from}..${attested.to}` : '(none)'} attested by ${verdict.chain.checkpointsVerified} checkpoint(s) of the custody key`
+        + (verdict.chain.unattestedTail ? `; seq ${verdict.chain.unattestedTail.from}..${verdict.chain.unattestedTail.to} not attested.` : '.'));
+    if (!verdict.chain.ok) {
+        stderr.push(`  ✗ Custody chain verification FAILED (${verdict.chain.failures.length} anomalies):`);
+        for (const f of verdict.chain.failures) stderr.push(f.seq < 0 ? `    ${f.reason}` : `    seq ${f.seq}: ${f.reason}`);
+    }
+    for (const f of verdict.replay) {
+        stderr.push(f.kind === 'drift'
+            ? `  ✗ Custody drift between observations ${short(f.between[0])} and ${short(f.between[1])} with no bootstrap between: ${f.sections.join(', ')}`
+            : `  ✗ Custody observation ${short(f.between[1])} is recorded as '${f.recorded}', which the applied shas contradict`);
+    }
+    for (const seq of verdict.malformed) stderr.push(`  ✗ Custody event at seq ${seq} does not hold what its type records`);
+    if (verdict.ownDrift === null) {
+        stdout.push('    This bundle carries no reference for its tenant: what the comparisons said of its contract tables is not read.');
+    } else if (verdict.ownDrift.length === 0) {
+        stdout.push(`    No comparison named this tenant: its contract tables moved with no publication at none of the ${verdict.comparisons} instants compared.`);
+    } else {
+        for (const { seq, drift } of verdict.ownDrift) {
+            stdout.push(`    ⚠ At seq ${seq} this tenant's contract tables (${drift.tables.join(', ')}) differed from the version in force${drift.version !== null ? ` ${short(drift.version)}` : ''}, with no publication.`);
+        }
+    }
+    const anchoring = renderAnchoring(outcome.anchoring);
+    if (outcome.anchoring.status !== 'none') {
+        stdout.push('  Custody anchoring:', ...anchoring.stdout);
+        stderr.push(...anchoring.stderr);
+    }
+    return { stdout, stderr, ok: outcome.status === 'verified' && anchoring.ok };
+}
+
+/** The signed JSON file `name`, parsed, or `undefined` when the manifest does not vouch for it. */
+function signedJson<T>(entries: Map<string, Buffer>, rootDir: string, covered: ReadonlySet<string>, name: string): T | undefined {
+    const bytes = signedEntry(entries, rootDir, covered, name);
+    return bytes === undefined ? undefined : JSON.parse(bytes.toString('utf8')) as T;
+}
+
+const toVerifierEvent = (e: EventJson): VerifierEventRow => ({
+    seq: e.seq,
+    prevHash: fromB64(e.prev_hash),
+    eventHash: fromB64(e.event_hash),
+    deletedAt: e.deleted_at ?? null,
+    content: e.content,
+});
+
+/**
+ * Join the events to the versions that decided them and the publications that made
+ * those versions live. The `publications` chain is verified on its own checkpoints, as the bundle's
+ * tenant's `publications` chain, before its content is believed, and only what a verified
+ * checkpoint attests is: the approvals are only as authentic as the signature over them.
+ */
+function verifyDecisions(
+    entries: Map<string, Buffer>,
+    rootDir: string,
+    covered: ReadonlySet<string>,
+    bundle: { readonly tenantName: string; readonly logName: string } | undefined,
+    events: ReadonlyArray<VerifierEventRow>,
+    verdict: Verdict,
+    keys: ReadonlyArray<TrustKey>,
+): DecisionEvidenceOutcome {
+    const versions = signedJson<CarriedVersion[]>(entries, rootDir, covered, 'versions.json');
+    if (versions === undefined) return { status: 'absent' };
+    const logName = bundle?.logName ?? '';
+    let publicationEvents: ReadonlyArray<VerifierEventRow> = events;
+    let publications = verdict;
+    if (logName !== 'publications') {
+        publicationEvents = (signedJson<EventJson[]>(entries, rootDir, covered, 'publications/events.json') ?? []).map(toVerifierEvent);
+        const checkpoints = (signedJson<CheckpointJson[]>(entries, rootDir, covered, 'publications/checkpoints.json') ?? []).map(toVerifierCheckpoint);
+        publications = verifyChain({
+            events: publicationEvents, checkpoints, keys,
+            ...(bundle !== undefined ? { expected: { tenantName: bundle.tenantName, logName: 'publications' } } : {}),
+        });
+    }
+    // ADR-0150 D2 — the plans the publications cite; a bundle carrying none leaves every one unresolved.
+    const plans = signedJson<CarriedPlan[]>(entries, rootDir, covered, 'plans.json') ?? [];
+    const report = verifyDecisionEvidence({
+        log: logName, events, versions, plans, publications: publicationEvents,
+        publicationsAttestedTo: publications.attestedRange?.to ?? null,
+    });
+    // The publications chain decides only the versions the events cite: with none cited, nothing
+    // depends on it, and a chain not yet checkpointed is reported, not failed.
+    const decides = report.versions.length > 0;
+    return { status: report.ok && (publications.ok || !decides) ? 'verified' : 'failed', report, publications };
+}
+
+const short = (hash: string): string => hash.slice(0, 12);
+
+/** How one publication made a version live, in a line. */
+function describeLive(p: DecisionEvidenceReport['versions'][number]['publications'][number]): string {
+    const plan = p.plan !== '' ? `, plan ${short(p.plan)}` : '';
+    if (p.kind === 'published_without_approval') {
+        return `published without approval${p.as !== '' ? ` (${p.as})` : ''} by ${p.publisher}, publications seq ${p.seq}${plan}`;
+    }
+    const sections = p.sections.map((s) => `${s.section}: ${s.by} as ${s.role}, ${s.mode === 'sole_principal' ? 'sole principal' : 'four-eyes'}`);
+    return `approved (${sections.join('; ')}), proposed by ${p.proposedBy}, publications seq ${p.seq}${plan}`;
+}
+
+/**
+ * The lines `zarel verify` prints about what decided the events, and whether they fail it. A
+ * version made live without approval, or approved by its proposer as the only approver, is said so
+ * on its line; an open verdict is listed by seq. Neither fails the bundle: both are facts the
+ * deployment recorded, and the auditor reads them.
+ */
+export function renderDecisions(outcome: DecisionEvidenceOutcome): { stdout: string[]; stderr: string[]; ok: boolean } {
+    if (outcome.status === 'absent') {
+        return { stdout: ['  Decisions: no contract versions in this bundle (what decided each event is not verified).'], stderr: [], ok: true };
+    }
+    const { report, publications } = outcome;
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const resolved = report.versions.filter((v) => v.resolved).length;
+    stdout.push(`  Decisions: ${report.versions.length} contract version(s) cited, ${resolved} resolved offline to their bytes`
+        + (report.uncited > 0 ? `; ${report.uncited} event(s) cite none (appended before their chain carried one).` : '.'));
+    for (const v of report.versions) {
+        stdout.push(`    ${short(v.hash)} — ${v.citedBy} event(s) from seq ${v.firstSeq}`);
+        for (const p of v.publications) stdout.push(`      ${describeLive(p)}`);
+    }
+    stdout.push(`    Plans: ${report.plans.cited} cited by the publications, ${report.plans.resolved} resolved offline to their bytes.`);
+    const attested = publications.attestedRange;
+    if (publications.ok) {
+        stdout.push(`    Publications chain attested seq ${attested ? `${attested.from}..${attested.to}` : '(none)'}`
+            + (publications.unattestedTail ? `; seq ${publications.unattestedTail.from}..${publications.unattestedTail.to} not attested.` : '.'));
+    } else if (report.versions.length === 0) {
+        stdout.push('    Publications chain not verified — no event cites a version, so nothing here depends on it.');
+    } else {
+        stderr.push(`  ✗ Publications chain verification FAILED (${publications.failures.length} anomalies):`);
+        for (const f of publications.failures) stderr.push(f.seq < 0 ? `    ${f.reason}` : `    seq ${f.seq}: ${f.reason}`);
+    }
+    if (report.openVerdicts.length > 0) {
+        stdout.push(`    ⚠ ${report.openVerdicts.length} open verdict(s) — admitted, with no outcome recorded: seq ${report.openVerdicts.map((o) => o.seq).join(', ')}`);
+    }
+    for (const f of report.failures) {
+        // A failure with no position in a chain (a carried plan's bytes, a version no event cites) has none to print.
+        const at = f.seq < 0 ? f.where : `${f.where} seq ${f.seq}`;
+        stderr.push(`  ✗ ${at}: ${f.reason}${f.hash !== undefined ? ` (${short(f.hash)})` : ''}`);
+    }
+    return { stdout, stderr, ok: outcome.status === 'verified' };
 }

@@ -3,6 +3,7 @@
 import { Command } from 'commander';
 import { registerEntitiesCommands } from '../src/commands/entities';
 import { registerRuntimeEntitiesCommands } from '../src/commands/runtime-entities';
+import { registerRuntimeJobsCommands } from '../src/commands/runtime-jobs';
 
 const mockEntities = {
     list: jest.fn().mockResolvedValue({ success: true, data: [] }),
@@ -10,16 +11,19 @@ const mockEntities = {
     create: jest.fn().mockResolvedValue({ success: true, data: { name: 'tasks' } }),
 };
 
-// `recompute` is a RUNTIME-plane verb — it rewrites runtime.records.
+// `recompute` is a RUNTIME-plane verb — it rewrites the entity's records.
 // The rest of the family authors contract state. Two namespaces, deliberately.
 const mockRuntimeEntities = {
-    recompute: jest.fn().mockResolvedValue({ success: true, data: { recomputed: 5 } }),
+    recompute: jest.fn().mockResolvedValue({ id: '7a1f3c2e-0d4b-4c8a-9e6f-2b5d8c1a4e70', state: 'queued' }),
+};
+const mockRuntimeJobs = {
+    get: jest.fn().mockResolvedValue({ id: '7a1f3c2e-0d4b-4c8a-9e6f-2b5d8c1a4e70', state: 'succeeded' }),
 };
 
 jest.mock('../src/client', () => ({
     createClient: jest.fn(() => ({
         contract: { entities: mockEntities },
-        runtime: { entities: mockRuntimeEntities },
+        runtime: { entities: mockRuntimeEntities, jobs: mockRuntimeJobs },
     })),
 }));
 
@@ -76,9 +80,19 @@ describe('entities command', () => {
         expect(mockRuntimeEntities.recompute).toHaveBeenCalledWith('orders');
     });
 
-    // The contract-plane family must NOT carry the verb any more; if it did, the
-    // route it targets no longer exists and every call would 404.
-    it('the contract-plane entities family no longer exposes recompute', () => {
+    // A recompute answers its job, which `jobs get` reads again.
+    it('jobs get reads the job by its id — via the RUNTIME namespace', async () => {
+        const program = new Command();
+        registerRuntimeJobsCommands(program);
+
+        await program.parseAsync(['jobs', 'get', '7a1f3c2e-0d4b-4c8a-9e6f-2b5d8c1a4e70'], { from: 'user' });
+
+        expect(mockRuntimeJobs.get).toHaveBeenCalledWith('7a1f3c2e-0d4b-4c8a-9e6f-2b5d8c1a4e70');
+    });
+
+    // The contract-plane family must NOT carry the verb: the contract plane has no
+    // recompute route, so every call would 404.
+    it('the contract-plane entities family does not expose recompute', () => {
         const program = new Command();
         registerEntitiesCommands(program);
         const entities = program.commands.find(c => c.name() === 'entities');

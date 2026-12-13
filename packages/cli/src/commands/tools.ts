@@ -30,8 +30,12 @@ export function registerToolsCommands(program: Command): void {
             }
         });
 
+    // `zarel runtime tools mcp list`, as the SDK's `runtime.tools.mcp.list()` and the path
+    // `/runtime/tools/mcp/list`: `mcp` is the group, `list` the verb.
     toolsCmd
         .command('mcp')
+        .description('Raw MCP tool definitions')
+        .command('list')
         .description('List raw MCP tools')
         .option('-f, --format <format>', 'Output format', 'json')
         .option('--locale <code>', 'Locale for tool descriptions (en|es). Falls back to ZAREL_LOCALE → config → server default.')
@@ -40,7 +44,7 @@ export function registerToolsCommands(program: Command): void {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
                 const locale = resolveLocale(opts.locale);
-                const response = locale ? await client.runtime.tools.mcp({ locale }) : await client.runtime.tools.mcp();
+                const response = locale ? await client.runtime.tools.mcp.list({ locale }) : await client.runtime.tools.mcp.list();
                 printOutput(response, format);
             } catch (err) {
                 handleCommandError(err);

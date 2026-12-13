@@ -21,9 +21,19 @@ describe('handleCommandError', () => {
     });
 
     it('handles ZarelAuthError', () => {
-        handleCommandError(new ZarelAuthError('bad token', 'unauthorized'));
+        handleCommandError(new ZarelAuthError('unauthorized', 'bad token'));
         expect(errorOutput[0]).toContain('Authentication failed');
         expect(process.exitCode).toBe(1);
+    });
+
+    it('prints a paused write\'s prompts and how to answer it', () => {
+        handleCommandError(new ZarelAPIError(409, 'conflict', 'confirmation_required', 'paused', undefined, undefined, undefined, {
+            guards: [{ name: '_removal_from_items', prompt: 'Please confirm removing from \'orders.items\'.' }],
+            token: 'zct1.a.b',
+            expires_at: '2026-11-05T12:00:00.000Z',
+        } as never));
+        expect(errorOutput.join('\n')).toContain('Please confirm removing from \'orders.items\'.');
+        expect(errorOutput.join('\n')).toContain('--confirmation-token zct1.a.b');
     });
 
     it('handles ZarelTimeoutError', () => {

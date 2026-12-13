@@ -122,6 +122,11 @@ describe('auth', () => {
                 .toBe('http://acme.admin.zarel.local/v1');
         });
 
+        it('keeps a tenant\'s name, and refuses a label that is no tenant name (`_`)', () => {
+            expect(deriveAdminHost('https://acme-corp.zarel.ai/v1')).toBe('https://acme-corp.admin.zarel.ai/v1');
+            expect(deriveAdminHost('https://acme_corp.zarel.ai/v1')).toBeUndefined();
+        });
+
         it('returns undefined for hostnames with no dots', () => {
             expect(deriveAdminHost('http://localhost:3001/v1')).toBeUndefined();
         });

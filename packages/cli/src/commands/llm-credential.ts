@@ -41,7 +41,7 @@ export function registerLlmCredentialCommands(program: Command): void {
 
     cmd
         .command('list')
-        .description('List masked metadata for credentials the actor can manage')
+        .description('List every declared LLM service with its masked credential, or none')
         .option('--locale <code>', LOCALE_HELP)
         .option('-f, --format <format>', 'Output format', 'table')
         .action(async (opts: { locale?: string; format: string }) => {

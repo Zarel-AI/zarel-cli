@@ -1,35 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
+import { adminHostOf, identityHostOf, runtimeBaseUrlOf } from '@zarel-ai/sdk';
 import { loadConfig } from './config';
 
 /**
- * Resolve the runtime-plane JWT (`token_class: tenant`) used by
- * `client.runtime.*`.
- *
- * Priority:
- *   1. ZAREL_RUNTIME_TOKEN env var
- *   2. config file `runtimeToken` key
- *   3. undefined — SDK throws `ZarelAuthError` at call time
+ * The runtime API key (`zrl_sk_…`) a pipeline sets, which the SDK exchanges for a runtime token
+ * itself. When set it wins over a stored login for the runtime plane. Environment only: a key is a
+ * pipeline's secret, never written to the CLI's files.
  */
-export function resolveRuntimeToken(): string | undefined {
-    return process.env.ZAREL_RUNTIME_TOKEN || loadConfig().runtimeToken || undefined;
+export function resolveRuntimeApiKey(): string | undefined {
+    return process.env.ZAREL_RUNTIME_API_KEY || undefined;
+}
+
+/** The contract API key (`zrl_ck_…`), as `resolveRuntimeApiKey` for the contract plane. */
+export function resolveContractApiKey(): string | undefined {
+    return process.env.ZAREL_CONTRACT_API_KEY || undefined;
 }
 
 /**
- * Resolve the contract-plane JWT (`token_class: contract`) used by
- * `client.contract.*`.
- *
- * Priority:
- *   1. ZAREL_CONTRACT_TOKEN env var
- *   2. config file `contractToken` key
- *   3. undefined — SDK throws `ZarelAuthError` at call time
- */
-export function resolveContractToken(): string | undefined {
-    return process.env.ZAREL_CONTRACT_TOKEN || loadConfig().contractToken || undefined;
-}
-
-/**
- * Resolve the tenant slug.
+ * Resolve the tenant name.
  * Priority: ZAREL_TENANT env var → config file → undefined.
  */
 export function resolveTenant(): string | undefined {
@@ -65,9 +54,49 @@ export function resolveContractBaseUrl(): string | undefined {
 }
 
 /**
- * Inject `.admin.` into the hostname portion of a URL after the first
- * dot. Returns undefined when the URL is unparseable or the hostname has
- * no dots (no parent zone to admin-prefix).
+ * Where the configured application is: both planes' base URLs as the SDK will call them, the
+ * resources a signed-in CLI asks its provider tokens for, and that provider — the application's
+ * identity provider, `https://{tenant}.id.<zone>`, derived from the runtime host through the SDK's
+ * one derivation (`identityHostOf`). `issuer` is `undefined` when the runtime host names no
+ * application (`http://localhost:3001/v1`, or no tenant and no base URL configured).
+ */
+export interface Application {
+    readonly runtimeBaseUrl: string;
+    readonly contractBaseUrl: string;
+    /** The runtime plane's resource: its origin. */
+    readonly runtimeResource: string;
+    /** The contract plane's resource: the admin host's origin. */
+    readonly contractResource: string;
+    /** The MCP server's resource, a protected resource of its own on the runtime host. */
+    readonly mcpResource: string;
+    readonly issuer: string | undefined;
+}
+
+export function resolveApplication(): Application {
+    const configuredBaseUrl = resolveBaseUrl();
+    const tenant = resolveTenant();
+    const runtimeBaseUrl = runtimeBaseUrlOf({
+        ...(configuredBaseUrl !== undefined ? { runtimeBaseUrl: configuredBaseUrl } : {}),
+        ...(tenant !== undefined ? { tenant } : {}),
+    });
+    const contractBaseUrl = resolveContractBaseUrl() ?? deriveAdminHost(runtimeBaseUrl) ?? runtimeBaseUrl;
+    const runtime = new URL(runtimeBaseUrl);
+    // Neither a base URL nor an application: the SDK's alias host serves no application's sign-in.
+    const identityHost = configuredBaseUrl === undefined && tenant === undefined ? null : identityHostOf(runtime.host);
+    return {
+        runtimeBaseUrl,
+        contractBaseUrl,
+        runtimeResource: runtime.origin,
+        contractResource: new URL(contractBaseUrl).origin,
+        // The URL `runtime.mcp` posts to IS the resource (RFC 8707): `https://{tenant}.<zone>/v1/runtime/mcp`.
+        mcpResource: `${runtimeBaseUrl.replace(/\/+$/, '')}/runtime/mcp`,
+        issuer: identityHost === null ? undefined : `https://${identityHost}`,
+    };
+}
+
+/**
+ * The same tenant's admin host for a runtime base URL (`{tenant}.<zone>` → `{tenant}.admin.<zone>`).
+ * Returns undefined when the URL is unparseable or its host's first label names no tenant.
  *
  * Preserves scheme, port, and path exactly as given — string-based
  * insertion avoids the trailing-slash quirks of `URL.toString()`.
@@ -80,11 +109,11 @@ export function deriveAdminHost(baseUrl: string): string | undefined {
     if (!m) return undefined;
     const [, scheme, host, rest] = m;
     if (host === undefined || scheme === undefined) return undefined;
-    const firstDot = host.indexOf('.');
-    if (firstDot === -1) return undefined;
-    const sub = host.slice(0, firstDot);
-    const zone = host.slice(firstDot + 1);
-    return `${scheme}${sub}.admin.${zone}${rest ?? ''}`;
+    // The same tenant's admin host (`adminHostOf`: a host whose first label names no
+    // tenant has none — and no label carrying `_` is a tenant's).
+    const adminHost = adminHostOf(host);
+    if (adminHost === null) return undefined;
+    return `${scheme}${adminHost}${rest ?? ''}`;
 }
 
 /**

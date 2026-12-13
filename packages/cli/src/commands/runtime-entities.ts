@@ -4,8 +4,8 @@
 //
 // The rest of the `entities` family (list/get/create/put/patch/delete and the
 // field sub-commands) authors CONTRACT state and stays under `zarel contract`.
-// Recompute rewrites `runtime.records`, so it answers to the runtime plane —
-// the same plane that has always hosted the MCP `recompute_entity` tool.
+// Recompute rewrites the entity's records, which are runtime data, so it answers
+// to the runtime plane — the same plane that hosts the MCP `recompute_entity` tool.
 import { Command } from 'commander';
 import { createClient } from '../client';
 import { handleCommandError } from '../error-handler';
@@ -19,7 +19,7 @@ export function registerRuntimeEntitiesCommands(program: Command): void {
 
     entitiesCmd
         .command('recompute <name>')
-        .description('Recompute all computed fields for an entity')
+        .description('Recompute all computed fields for an entity, as a job: prints the job, which `jobs get <id>` reads again')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (name: string, opts: { format: string }) => {
             try {

@@ -9,12 +9,10 @@ import {
     listConfig,
     getConfigPath,
 } from '../config';
-import type { ZarelConfig } from '../config';
+import { RETIRED_TOKEN_KEYS, retiredKeyRefusal } from '../retired-credentials';
 import { parseOutputFormat } from '../parsers/output-format';
 import { printError } from '../printers/stderr';
 import { printOutput } from '../printers/output';
-
-const TOKEN_KEYS = new Set<string>(['runtimeToken', 'contractToken']);
 
 function maskToken(value: string): string {
     if (value.length <= 8) return '*'.repeat(value.length);
@@ -22,7 +20,8 @@ function maskToken(value: string): string {
 }
 
 function displayValue(key: string, value: string): string {
-    return TOKEN_KEYS.has(key) ? maskToken(value) : value;
+    // A retired key still holds the JWT an earlier version stored, until it is deleted.
+    return RETIRED_TOKEN_KEYS.has(key) ? maskToken(value) : value;
 }
 
 export function registerConfigCommands(program: Command): void {
@@ -34,6 +33,12 @@ export function registerConfigCommands(program: Command): void {
         .command('set <key> <value>')
         .description('Set a config value')
         .action((key: string, value: string) => {
+            const retired = retiredKeyRefusal(key);
+            if (retired !== undefined) {
+                printError(retired);
+                process.exitCode = 2;
+                return;
+            }
             if (!isValidConfigKey(key)) {
                 printError(`Invalid config key: ${key}.`);
                 process.exitCode = 2;
@@ -64,7 +69,8 @@ export function registerConfigCommands(program: Command): void {
         .command('delete <key>')
         .description('Remove a config value')
         .action((key: string) => {
-            if (!isValidConfigKey(key)) {
+            // A retired key may be deleted: that is how its stored JWT leaves the file.
+            if (!isValidConfigKey(key) && !RETIRED_TOKEN_KEYS.has(key)) {
                 printError(`Invalid config key: ${key}.`);
                 process.exitCode = 2;
                 return;
@@ -81,7 +87,7 @@ export function registerConfigCommands(program: Command): void {
             const format = parseOutputFormat(opts.format);
             const config = listConfig();
             const display: Record<string, string> = {};
-            for (const [key, value] of Object.entries(config) as [keyof ZarelConfig, string | undefined][]) {
+            for (const [key, value] of Object.entries(config) as [string, string | undefined][]) {
                 if (value !== undefined) {
                     display[key] = displayValue(key, value);
                 }

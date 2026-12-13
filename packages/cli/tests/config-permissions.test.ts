@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
 /**
- * `~/.zarel/config.json` holds `runtimeToken` and `contractToken` — the runtime-plane and
- * contract-plane JWTs, in plaintext. It must be readable by its owner and nobody else.
+ * `~/.zarel/config.json` held `runtimeToken` and `contractToken` — the runtime-plane and
+ * contract-plane JWTs, in plaintext — until they were retired, and an earlier version's file may
+ * still hold them. It is written by the same owner-only routine as `credentials.json`, which holds
+ * the refresh tokens (`owner-only-file.ts`). It must be readable by its owner and nobody else.
  *
  * WHY A TEST AND NOT JUST THE MODE. A permission is invisible: the CLI works identically at 0644
  * and at 0600, every existing test passes either way, and the difference only shows on a host where
- * somebody else is looking. `saveConfig` shipped without a mode until 2026-08-23, so the default
- * umask produced 0755/0644 and any other local user on a CI runner, a jump box or a shared VM read
- * both planes' credentials with `cat`. A fix nothing asserts is a fix that comes back.
+ * somebody else is looking. Without an explicit mode the default umask produces 0755/0644, and any
+ * other local user on a CI runner, a jump box or a shared VM reads both planes' credentials with
+ * `cat`. A fix nothing asserts is a fix that comes back.
  *
  * Its own directory is separate from `config.test.ts`, which MOCKS `saveConfig` and therefore
  * cannot see what the real one writes.
@@ -42,16 +44,16 @@ describe('the credential store is owner-only', () => {
 
     it('creates the directory 0700 and the file 0600', () => {
         const { saveConfig, getConfigDir, getConfigPath } = loadConfigModuleWithHome(home);
-        saveConfig({ runtimeToken: 'eyJhbGciOiJIUzI1NiJ9.stand-in', contractToken: 'eyJhbGciOiJIUzI1NiJ9.other' });
+        saveConfig({ tenant: 'acme', baseUrl: 'https://acme.zarel.test/v1' });
         expect(modeOf(getConfigDir())).toBe('700');
         expect(modeOf(getConfigPath())).toBe('600');
     });
 
-    it('REPAIRS a file AND a directory an earlier version left world-readable', () => {
+    it('REPAIRS a file AND a directory that are already world-readable', () => {
         // `mode` on writeFileSync/mkdirSync applies at CREATION only, and `mkdirSync` with
         // `recursive` is a no-op on an existing path that never touches its mode — so without the
-        // explicit chmods, a `~/.zarel` created 0755 and a config written 0644 by the shipped 0.2.0
-        // would keep those modes for the life of the account.
+        // explicit chmods, an existing `~/.zarel` at 0755 and a config file at 0644 would keep
+        // those modes for the life of the account.
         //
         // This covers every install that runs `zarel config set` AGAIN, which is narrower than it
         // first reads: an install that set a token once and has only read since never reaches here.
@@ -75,7 +77,7 @@ describe('the credential store is owner-only', () => {
         fs.writeFileSync(getConfigPath(), '{}\n', { encoding: 'utf-8', mode: 0o644 });
         const before = fs.statSync(getConfigPath()).ino;
 
-        saveConfig({ runtimeToken: 'eyJhbGciOiJIUzI1NiJ9.stand-in' });
+        saveConfig({ tenant: 'acme' });
 
         expect(fs.statSync(getConfigPath()).ino).not.toBe(before);
         expect(modeOf(getConfigPath())).toBe('600');
@@ -120,9 +122,9 @@ describe('the credential store is owner-only', () => {
     });
 
     it('the READ path tells a user whose config it will never rewrite', () => {
-        // The repair only reaches a write. Someone who ran `zarel config set` once under a version
-        // with no mode, and has only read since, keeps 0644 forever and is told nothing — so the
-        // read says it. On stderr, so `--format json` on stdout stays parseable.
+        // The repair only reaches a write. Someone whose config file is 0644 and who only reads it
+        // keeps 0644 forever and is told nothing — so the read says it. On stderr, so
+        // `--format json` on stdout stays parseable.
         const { loadConfig, getConfigDir, getConfigPath } = loadConfigModuleWithHome(home);
         fs.mkdirSync(getConfigDir(), { recursive: true, mode: 0o700 });
         fs.writeFileSync(getConfigPath(), '{"tenant":"acme"}\n', { encoding: 'utf-8', mode: 0o644 });
