@@ -1,6 +1,6 @@
 {
     "name": "@zarel-ai/cli",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "The zarel CLI for Zarel, a platform for building AI agents, and the offline verifier for its audit evidence",
     "license": "MIT",
     "author": {
@@ -36,19 +36,18 @@
         "test": "jest"
     },
     "dependencies": {
-        "@zarel-ai/audit-chain": "^2.0.0",
-        "@zarel-ai/audit-tsa": "^2.0.0",
-        "@zarel-ai/sdk": "^0.8.0",
+        "@zarel-ai/audit-chain": "^2.0.1",
+        "@zarel-ai/audit-tsa": "^2.0.1",
+        "@zarel-ai/sdk": "^0.9.0",
         "commander": "^15.1.0",
         "libsodium-wrappers": "^0.7.13",
-        "tar-stream": "^3.1.7",
+        "tar-stream": "^3.3.0",
         "yaml": "^2.3.4"
     },
     "devDependencies": {
         "@types/jest": "^30.0.0",
         "@types/libsodium-wrappers": "^0.7.14",
         "@types/node": "^24.19.4",
-        "@types/tar-stream": "^3.1.4",
         "jest": "^30.2.0",
         "ts-jest": "^29.1.2",
         "typescript": "^6.0.3"

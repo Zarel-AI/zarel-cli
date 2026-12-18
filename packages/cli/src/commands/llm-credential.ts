@@ -92,9 +92,10 @@ export function registerLlmCredentialCommands(program: Command): void {
                     throw new Error('STDIN was empty — no api_key provided');
                 }
                 const client = createClient();
-                const response = await client.runtime.llm.credentials.put(name, {
+                // The credential door, the body as the wire names it: `baseURL`.
+                const response = await client.runtime.credentials.put('llm_service', name, {
                     apiKey,
-                    ...(opts.baseUrl !== undefined ? { baseUrl: opts.baseUrl } : {}),
+                    ...(opts.baseUrl !== undefined ? { baseURL: opts.baseUrl } : {}),
                 });
                 // Print metadata (already masked server-side).
                 console.log(JSON.stringify(response, null, 2));
@@ -109,7 +110,7 @@ export function registerLlmCredentialCommands(program: Command): void {
         .action(async (name: string) => {
             try {
                 const client = createClient();
-                await client.runtime.llm.credentials.delete(name);
+                await client.runtime.credentials.delete('llm_service', name);
                 console.log(`Credential for '${name}' removed.`);
             } catch (err) {
                 handleCommandError(err);
