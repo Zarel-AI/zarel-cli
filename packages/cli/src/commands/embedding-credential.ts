@@ -18,6 +18,7 @@
  */
 
 import { Command } from 'commander';
+import type { CredentialBodyOf } from '@zarel-ai/sdk';
 import { createClient } from '../client';
 import { resolveLocale } from '../auth';
 import { handleCommandError } from '../error-handler';
@@ -97,19 +98,19 @@ export function registerEmbeddingCredentialCommands(program: Command): void {
                     throw new Error('STDIN was empty — no credential provided');
                 }
                 const client = createClient();
-                let input:
-                    | { apiKey: string; baseUrl?: string }
-                    | { accessKeyId: string; secretAccessKey: string; region: string; sessionToken?: string };
+                let input: CredentialBodyOf<'embedding_service'>;
                 if (opts.awsStdin) {
                     try {
-                        input = JSON.parse(raw) as { accessKeyId: string; secretAccessKey: string; region: string; sessionToken?: string };
+                        // Sent as given: the server judges it against the declared provider's schema.
+                        input = JSON.parse(raw) as CredentialBodyOf<'embedding_service'>;
                     } catch {
                         throw new Error('--aws-stdin expects a JSON object {accessKeyId,secretAccessKey,region,sessionToken?} on STDIN');
                     }
                 } else {
-                    input = { apiKey: raw, ...(opts.baseUrl !== undefined ? { baseUrl: opts.baseUrl } : {}) };
+                    input = { apiKey: raw, ...(opts.baseUrl !== undefined ? { baseURL: opts.baseUrl } : {}) };
                 }
-                const response = await client.runtime.embeddings.credentials.put(name, input);
+                // The credential door, the body as the wire names it.
+                const response = await client.runtime.credentials.put('embedding_service', name, input);
                 console.log(JSON.stringify(response, null, 2));
             } catch (err) {
                 handleCommandError(err);
@@ -122,7 +123,7 @@ export function registerEmbeddingCredentialCommands(program: Command): void {
         .action(async (name: string) => {
             try {
                 const client = createClient();
-                await client.runtime.embeddings.credentials.delete(name);
+                await client.runtime.credentials.delete('embedding_service', name);
                 console.log(`Embedding credential for service '${name}' removed.`);
             } catch (err) {
                 handleCommandError(err);
