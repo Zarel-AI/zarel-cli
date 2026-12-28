@@ -31,7 +31,7 @@ interface ReceiptsListOpts {
 /**
  * `zarel receipts list` — list the AUTHENTICATED user's OWN
  * governance receipts (refusals + binding/validation violations), normalized.
- * Always scoped server-side to the caller (no view_traces). Faithful wrapper over
+ * Always scoped server-side to the caller (no `read` on `audit/traces`). Faithful wrapper over
  * `client.runtime.receipts.list({...})`; sibling of `zarel audit list <log>`
  * (the operator, tenant-wide surface).
  */

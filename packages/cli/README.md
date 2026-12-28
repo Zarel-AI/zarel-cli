@@ -123,7 +123,7 @@ zarel --debug runtime records list plans
 
 Commands are organized by plane: `zarel runtime <resource> <verb>` and
 `zarel contract <resource> <verb>`. Top-level commands that are plane-independent:
-`config`, `trust-keys`, `verify`, `audit`, `receipts`.
+`config`, `trust-keys`, `verify`, `audit`, `receipts`, `refusals`.
 
 ### Conversation
 
@@ -369,7 +369,7 @@ zarel contract spec snapshot --format yaml --output deployed.yaml
 
 ```bash
 # Effective authorizations of the authenticated actor: roles (+ implicit
-# `self`), manageable contract sections, runtime system actions, and
+# `self`), manageable contract sections, runtime grants, and
 # per-entity record permissions — computed by the same rules that
 # enforce them. Self-scoped: no actor parameter exists.
 zarel runtime authorizations effective
@@ -448,7 +448,7 @@ exits non-zero.
 #  ceiling refused, `decisions` every verdict and its outcome, `publications` every
 #  publication of the contract and who approved it, `payments` every request made of
 #  a payment provider and how it was settled)
-# (gated by `view_traces`; → GET /runtime/audit/{log}/evidence, SDK
+# (gated by `read` on `audit/traces`; → GET /runtime/audit/{log}/evidence, SDK
 #  `client.runtime.audit.evidence('state_machine')`).
 zarel audit evidence state_machine --output audit-evidence.tar.gz
 
@@ -508,7 +508,7 @@ bundle: it is a fact the deployment recorded.
 
 ### Checking a bundle against heads published earlier
 
-A tenant can publish its chains' signed heads to `public` (its contract grants `read_checkpoints`
+A tenant can publish its chains' signed heads to `public` (its contract grants `read` on `audit/checkpoints`
 to `public`). Anyone can then pin them, with no account, through the tenant's anonymous session —
 and a bundle exported later over a rewritten chain cannot match them, even when the bundle's own
 checkpoints were re-signed over the rewrite.
@@ -533,15 +533,15 @@ anchoring is verified the same way a bundle's is, with `--tsa-roots`.
 `zarel audit coverage --from <instant> --to <instant> [--anonymous]` reads the tenant's coverage
 report over a window of at most 31 days (`--to` is exclusive): for each table the report lists
 (`tables[]`), how many writes it recorded and how many a hash-chain event of the same transaction
-attests, then the totals. It needs `read_coverage`; `--anonymous` reads it with no account where
-the tenant grants `read_coverage` to `public`.
+attests, then the totals. It needs `read` on `audit/coverage`; `--anonymous` reads it with no account where
+the tenant grants it to `public`.
 
 ### Audit log listing
 
 `zarel audit list <log>` browses the entries of a tenant's privacy-preserving audit
 logs — `binding_violations` (blocked field-binding parameter-injection
 attempts) or `topic_refusals` (blocked regulatory-boundary refusals).
-Newest-first, cursor-paginated, gated by the `view_traces` runtime-system action (an unauthorized actor or an unknown log
+Newest-first, cursor-paginated, gated by `read` on `audit/traces` (an unauthorized actor or an unknown log
 gets an opaque 404). Each entry exposes only a SHA-256 hash + a deterministic
 PII-mask of the offending value — never the raw value (the server never keeps it).
 Wraps `client.runtime.audit.list(log, params)` (→ `GET /runtime/audit/{log}`).
@@ -572,7 +572,7 @@ zarel audit list topic_refusals --from 2026-06-01 --all --format json
 `zarel receipts list` lists the authenticated caller's **own** governance receipts: every
 refusal, binding violation and validation violation recorded against them, normalized into
 one shape (`id`, `signal`, `created_at`, `trace_id`, `proof`, `detail`). It is always scoped
-to the caller, so it needs no `view_traces`; `audit list` above is the tenant-wide view
+to the caller, so it needs no grant on `audit/traces`; `audit list` above is the tenant-wide view
 for operators. A receipt's `proof` carries a SHA-256 hash and a masked form of the offending
 input and, where recorded, the contract version it was judged under, never the raw value.
 Newest-first, cursor-paginated. Wraps `client.runtime.receipts.list(params)`
@@ -595,6 +595,20 @@ zarel receipts list --trace-id 3f2b0c1e-…
 #   --all                   auto-paginate across cursors (--limit = page size)
 #   -f, --format <fmt>      table (default) | json | yaml
 zarel receipts list --from 2026-06-01 --all --format json
+```
+
+### Refusals and the cases of a contract change
+
+`zarel refusals list` answers what the tenant's contract refused and what the agent could not do, grouped by cause, with
+a count and up to five examples that name their trace, never a message (needs `read` on `audit/traces`). A refused write whose
+proposed values are still kept (`markable`) can be marked with what is expected of it (needs `update` on `audit/refusals`):
+every later proposal of the contract is run against the marked cases, and cannot be approved until that run finishes.
+
+```bash
+zarel refusals list --from 2026-12-01T00:00:00Z --format json
+zarel refusals mark <verdict-id> --expect should-pass        # or rightly-refused
+zarel refusals cases
+zarel refusals unmark <verdict-id>
 ```
 
 ### Dry-run quantification

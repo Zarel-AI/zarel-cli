@@ -17,7 +17,7 @@ export function registerAuthorizationsCommands(program: Command): void {
 
     authorizationsCmd
         .command('effective')
-        .description('Show the effective authorizations of the authenticated actor (roles, manageable sections, system actions, entity permissions)')
+        .description('Show the effective authorizations of the authenticated actor (roles, manageable sections, runtime grants, entity permissions)')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (opts: { format: string }) => {
             try {
