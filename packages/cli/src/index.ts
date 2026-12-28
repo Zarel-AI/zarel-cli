@@ -18,6 +18,8 @@ import { registerVerifyCommand } from './commands/verify';
 import { registerAuditCommands } from './commands/audit';
 // The caller's own governance receipts (self-scoped)
 import { registerReceiptsCommands } from './commands/receipts';
+// What the contract refused across the tenant, and its marks
+import { registerRefusalsCommands } from './commands/refusals';
 
 const program = new Command();
 
@@ -57,6 +59,7 @@ registerTrustKeysCommands(program);
 registerVerifyCommand(program);
 registerAuditCommands(program);
 registerReceiptsCommands(program);
+registerRefusalsCommands(program);
 
 program.parseAsync(process.argv).catch((err: unknown) => {
     console.error(thrownTextOf(err));

@@ -17,7 +17,7 @@ import { parseSeqOption } from '../../parsers/numeric-options';
  *
  * `--anonymous` opens the tenant's anonymous session (`GET /auth/anonymous` on the runtime host)
  * instead of using a stored token — how a reader with no account reads a tenant that grants
- * `read_checkpoints` to `public`. Point it at the tenant with `ZAREL_TENANT` or `ZAREL_BASE_URL`.
+ * `read` on `audit/checkpoints` to `public`. Point it at the tenant with `ZAREL_TENANT` or `ZAREL_BASE_URL`.
  */
 export interface PublishedCheckpointsFile {
     readonly log: string;

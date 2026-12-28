@@ -13,7 +13,7 @@ import { readerClient } from '../../client';
  * The coverage ratio over a window of at most 31 days: per mirrored table, the writes it recorded
  * and how many a hash-chain event of the same transaction attests, with the chains meant to attest
  * it or why it is unchained, then the totals. `--anonymous` reads it as a reader with no account,
- * for a tenant that grants `read_coverage` to `public`.
+ * for a tenant that grants `read` on `audit/coverage` to `public`.
  */
 export function coverageRows(coverage: AuditCoverage): Array<Record<string, string | number>> {
     return [
