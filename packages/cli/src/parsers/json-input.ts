@@ -44,12 +44,9 @@ export function readJsonArrayInput<T>(value: string | undefined, label: string, 
     return parseJsonArray<T>(readStdinInput(label, sourceLabel), label);
 }
 
-export function readJsonFile<T>(file: string, label: string): T {
-    return parseJsonValue<T>(readTextFile(file), label);
-}
-
-export function readTextFile(file: string): string {
-    return fs.readFileSync(file, 'utf-8');
+/** A file's bytes, as they are. */
+export function readBytes(file: string): Uint8Array<ArrayBuffer> {
+    return new Uint8Array(fs.readFileSync(file));
 }
 
 export function readStdinInput(label: string, sourceLabel: string): string {

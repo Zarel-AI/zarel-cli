@@ -42,7 +42,7 @@ describe('debugInterceptors', () => {
         // The hooks are synchronous here; `void` satisfies no-floating-promises
         // (the declared hook return type is `void | Promise<void>`).
         void i?.onRequest?.({ method: 'GET', url: 'https://x/v1/runtime/records/plans', headers: {}, attempt: 0 });
-        void i?.onResponse?.({ method: 'GET', url: 'https://x/v1/runtime/records/plans', status: 200, attempt: 0 });
+        void i?.onResponse?.({ method: 'GET', url: 'https://x/v1/runtime/records/plans', status: 200, attempt: 0, sentAt: 0 });
         void i?.onError?.({ method: 'GET', url: 'https://x/v1/runtime/records/plans', error: new Error('ECONNRESET'), attempt: 1 });
         const lines = err.mock.calls.map((c) => String(c[0]));
         expect(lines[0]).toContain('→ GET https://x/v1/runtime/records/plans (attempt 0)');

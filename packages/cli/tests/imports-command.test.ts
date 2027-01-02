@@ -10,6 +10,7 @@ jest.mock('node:fs', () => ({
 
 const mockImports = {
     snapshot: jest.fn().mockResolvedValue({ id: 'j1', state: 'queued' }),
+    importPackage: jest.fn().mockResolvedValue({ id: 'j1', state: 'queued' }),
 };
 const mockJobs = {
     settle: jest.fn().mockResolvedValue({ id: 'j1', state: 'succeeded', result: [] }),
@@ -32,7 +33,7 @@ describe('imports command', () => {
 
     it('imports a tenant snapshot file', async () => {
         const readFileSyncMock = fs.readFileSync as jest.MockedFunction<typeof fs.readFileSync>;
-        readFileSyncMock.mockReturnValue('{"metadata":{"format_version":"1.0","tenant":"support"},"users":[],"records":{}}');
+        readFileSyncMock.mockReturnValue(Buffer.from('{"metadata":{"format_version":"1.0","tenant":"support"},"users":[],"records":{}}'));
         const program = new Command();
         registerImportCommands(program);
 
@@ -43,6 +44,18 @@ describe('imports command', () => {
             mode: 'clean',
             validation_mode: 'fail-fast',
         });
+    });
+
+    it('imports a package as it is, known by its bytes', async () => {
+        const packed = Buffer.from([0x1f, 0x8b, 8]);
+        (fs.readFileSync as jest.MockedFunction<typeof fs.readFileSync>).mockReturnValue(packed);
+        const program = new Command();
+        registerImportCommands(program);
+
+        await program.parseAsync(['imports', 'snapshot', 'support.snapshot.tar.gz', '--mode', 'restore'], { from: 'user' });
+
+        expect(mockImports.importPackage).toHaveBeenCalledWith(new Uint8Array(packed), { mode: 'restore', validation_mode: 'fail-fast' });
+        expect(mockImports.snapshot).not.toHaveBeenCalled();
     });
 
     it('a mistyped mode reaches no import: `clean` destroys the keys of every subject it deletes', async () => {
@@ -63,7 +76,7 @@ describe('imports command', () => {
 
     it('a refused import prints its result and exits non-zero', async () => {
         const readFileSyncMock = fs.readFileSync as jest.MockedFunction<typeof fs.readFileSync>;
-        readFileSyncMock.mockReturnValue('{"metadata":{"format_version":"1.0","tenant":"support"},"users":[],"records":{}}');
+        readFileSyncMock.mockReturnValue(Buffer.from('{"metadata":{"format_version":"1.0","tenant":"support"},"users":[],"records":{}}'));
         mockJobs.settle.mockResolvedValueOnce({ id: 'j1', state: 'failed', result: [{ index: 2, status: 'failed', error_code: 'X', error: 'refused' }] });
         const program = new Command();
         registerImportCommands(program);

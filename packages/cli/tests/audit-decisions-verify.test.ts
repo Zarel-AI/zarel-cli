@@ -47,7 +47,7 @@ describe('every event resolves to the version that decided it, and the approval 
         expect(decisions.publications.ok).toBe(true);
         expect(decisions.report.versions).toEqual([expect.objectContaining({
             resolved: true, citedBy: 4, firstSeq: 1,
-            publications: [{ kind: 'approved', seq: 3, proposedBy: 'ann', sections: [{ section: 'timezone', by: 'bea', role: 'approver', mode: 'four_eyes' }], plan: expect.stringMatching(/^[0-9a-f]{64}$/) }],
+            publications: [{ kind: 'approved', seq: 3, proposedBy: 'ann', sections: [{ section: 'regional', by: 'bea', role: 'approver', mode: 'four_eyes' }], plan: expect.stringMatching(/^[0-9a-f]{64}$/) }],
         })]);
         expect(decisions.report.plans).toEqual({ cited: 1, resolved: 1 });
     });
@@ -144,7 +144,7 @@ describe('zarel verify prints it, and fails a tampering', () => {
         const { exitCode, stdout } = await run('decided-clean');
         expect(exitCode).toBeUndefined();
         expect(stdout).toMatch(/Decisions: 1 contract version\(s\) cited, 1 resolved offline to their bytes\./);
-        expect(stdout).toMatch(/approved \(timezone: bea as approver, four-eyes\), proposed by ann, publications seq 3, plan [0-9a-f]{12}/);
+        expect(stdout).toMatch(/approved \(regional: bea as approver, four-eyes\), proposed by ann, publications seq 3, plan [0-9a-f]{12}/);
         expect(stdout).toMatch(/Plans: 1 cited by the publications, 1 resolved offline to their bytes\./);
         expect(stdout).toMatch(/Publications chain attested seq 1\.\.3\./);
     });

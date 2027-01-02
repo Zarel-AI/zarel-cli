@@ -5,6 +5,7 @@ import type { Receipt, ReceiptSignal, ReceiptListParams } from '@zarel-ai/sdk';
 import { createClient } from '../client';
 import { handleCommandError } from '../error-handler';
 import { parseIntegerOption } from '../parsers/numeric-options';
+import { instantWindow } from '../parsers/instant-window';
 import { parseOutputFormat } from '../parsers/output-format';
 import { printOutput } from '../printers/output';
 
@@ -45,9 +46,9 @@ export function registerReceiptsCommands(program: Command): void {
         .description('List your own receipts; newest first, cursor-paginated')
         .option('--signal <signal>', 'Filter by signal (refusal | binding_violation | validation_violation)')
         .option('--trace-id <id>', 'Filter by conversation/request correlation id')
-        .option('--from <iso8601>', 'Lower bound (inclusive) on created_at')
-        .option('--to <iso8601>', 'Upper bound (inclusive) on created_at')
-        .option('--limit <n>', 'Max results per page (1–100, default 50)')
+        .option('--from <instant>', 'Lower bound (inclusive; an instant in UTC ending in Z, or a bare day: its start) on created_at')
+        .option('--to <instant>', 'Upper bound (inclusive; an instant in UTC ending in Z, or a bare day: its last millisecond) on created_at')
+        .option('--limit <n>', 'Max results per page (1–500, default 50)')
         .option('--cursor <opaque>', 'Continuation cursor from a previous page')
         .option('--all', 'Fetch every page (auto-paginate across cursors); --limit becomes the page size')
         .option('-f, --format <format>', 'Output format', 'table')
@@ -58,8 +59,7 @@ export function registerReceiptsCommands(program: Command): void {
                 const params: ReceiptListParams = {
                     ...(opts.signal !== undefined ? { signal: parseSignal(opts.signal) } : {}),
                     ...(opts.traceId !== undefined ? { trace_id: opts.traceId } : {}),
-                    ...(opts.from !== undefined ? { from: opts.from } : {}),
-                    ...(opts.to !== undefined ? { to: opts.to } : {}),
+                    ...instantWindow(opts),
                     ...(opts.limit !== undefined ? { limit: parseIntegerOption(opts.limit, '--limit') } : {}),
                     ...(opts.cursor !== undefined ? { cursor: opts.cursor } : {}),
                 };

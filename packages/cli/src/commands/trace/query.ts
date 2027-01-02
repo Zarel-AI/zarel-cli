@@ -5,6 +5,7 @@ import type { TraceListParams, TraceOutcome, TraceSummary } from '@zarel-ai/sdk'
 import { createClient } from '../../client';
 import { handleCommandError } from '../../error-handler';
 import { parseIntegerOption } from '../../parsers/numeric-options';
+import { instantWindow } from '../../parsers/instant-window';
 import { parseOutputFormat } from '../../parsers/output-format';
 import { printOutput } from '../../printers/output';
 
@@ -27,8 +28,8 @@ export function registerTraceQueryCommand(traceCmd: Command): void {
         .description('Query traces by flow / user / window / outcome')
         .option('--flow <name>', 'Filter by originating flow name')
         .option('--user <name>', 'Filter by originating user name')
-        .option('--from <iso8601>', 'Lower bound (inclusive) on started_at')
-        .option('--to <iso8601>', 'Upper bound (inclusive) on completed_at')
+        .option('--from <instant>', 'Lower bound (inclusive; an instant in UTC ending in Z, or a bare day: its start) on started_at')
+        .option('--to <instant>', 'Upper bound (inclusive; an instant in UTC ending in Z, or a bare day: its last millisecond) on started_at')
         .option('--outcome <outcome>', 'Filter by outcome (executed | refused | awaiting_human_decision | failed | unknown)')
         .option('--limit <n>', 'Max results per page (1–500, default 50)')
         .option('--cursor <opaque>', 'Continuation cursor from a previous page')
@@ -50,8 +51,7 @@ export function registerTraceQueryCommand(traceCmd: Command): void {
                 const params: TraceListParams = {
                     ...(opts.flow !== undefined ? { flow: opts.flow } : {}),
                     ...(opts.user !== undefined ? { user: opts.user } : {}),
-                    ...(opts.from !== undefined ? { from: opts.from } : {}),
-                    ...(opts.to !== undefined ? { to: opts.to } : {}),
+                    ...instantWindow(opts),
                     ...(opts.outcome !== undefined ? { outcome: parseOutcome(opts.outcome) } : {}),
                     ...(opts.limit !== undefined ? { limit: parseIntegerOption(opts.limit, '--limit') } : {}),
                     ...(opts.cursor !== undefined ? { cursor: opts.cursor } : {}),

@@ -44,6 +44,13 @@ describe('zarel receipts list', () => {
         expect(printOutput).toHaveBeenCalledWith({ items: [{ id: 'refusal:a' }], next_cursor: 'c1' }, 'table');
     });
 
+    it('a bare day is its instants in UTC: --from its start, --to its last millisecond', async () => {
+        await buildProgram().parseAsync(['receipts', 'list', '--from', '2026-06-01', '--to', '2026-06-30'], { from: 'user' });
+        expect(mockReceipts.list).toHaveBeenCalledWith(
+            expect.objectContaining({ from: '2026-06-01T00:00:00.000Z', to: '2026-06-30T23:59:59.999Z' }),
+        );
+    });
+
     it('no filters + --format json lists everything for the caller', async () => {
         mockReceipts.list.mockResolvedValueOnce({ items: [{ id: 'binding_violation:b' }], next_cursor: null });
         await buildProgram().parseAsync(['receipts', 'list', '--format', 'json'], { from: 'user' });

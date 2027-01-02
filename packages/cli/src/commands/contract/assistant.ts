@@ -10,11 +10,30 @@
  * (deliberate out-of-band consent over a known base).
  */
 
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import { createClient } from '../../client';
 import { handleCommandError } from '../../error-handler';
 import { parseOutputFormat } from '../../parsers/output-format';
 import { printOutput } from '../../printers/output';
+
+/** Collects a repeated `--label es=…` by its language, each said once. */
+function byLanguage(value: string, said: ReadonlyMap<string, string> = new Map()): ReadonlyMap<string, string> {
+    const at = value.indexOf('=');
+    const language = value.slice(0, at);
+    if (at < 1 || value.length === at + 1) throw new InvalidArgumentError('Write it as <language>=<text>, e.g. es=Tope diario.');
+    if (said.has(language)) throw new InvalidArgumentError(`${language} is given twice.`);
+    return new Map([...said, [language, value.slice(at + 1)]]);
+}
+
+/** A label in each language named, both of its texts said in every one. */
+function labelsOf(names: ReadonlyMap<string, string>, texts: ReadonlyMap<string, string>): Record<string, { label: string; description: string }> {
+    return Object.fromEntries([...new Set([...names.keys(), ...texts.keys()])].map((language) => {
+        const label = names.get(language);
+        const description = texts.get(language);
+        if (label === undefined || description === undefined) throw new Error(`Give both --label and --text in ${language}.`);
+        return [language, { label, description }];
+    }));
+}
 
 export function registerAssistantCommands(program: Command): void {
     const assistant = program
@@ -92,14 +111,16 @@ export function registerAssistantCommands(program: Command): void {
         .command('apply <id>')
         .description('Apply the changeset — the sole contract-mutation path (one version bump)')
         .requiredOption('--base <base>', 'The base the changeset was staged on, as `changeset get` answers it (consent over a known base)')
+        .requiredOption('--revision <revision>', 'The changeset\'s revision, as `changeset get` answers it: only that content is applied')
         .option('--force', 'Apply even if plan-ceiling grants would be stripped')
         .option('-f, --format <format>', 'Output format', 'table')
-        .action(async (id: string, opts: { base: string; force?: boolean; format: string }) => {
+        .action(async (id: string, opts: { base: string; revision: string; force?: boolean; format: string }) => {
             try {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
                 const res = await client.contract.assistant.applyChangeset(id, {
                     base: opts.base,
+                    revision: opts.revision,
                     ...(opts.force ? { force: true } : {}),
                 });
                 printOutput(res, format);
@@ -112,19 +133,18 @@ export function registerAssistantCommands(program: Command): void {
     // rule refuses or holds, in every language. `changeset get` shows the platform's.
     changeset
         .command('label <id> <entity> <check>')
-        .description('Write what a staged rule tells the people it stops, in English and Spanish')
-        .requiredOption('--en-label <text>', 'The rule\'s name, in English')
-        .requiredOption('--en-text <text>', 'The text for the person the rule refuses or holds, in English')
-        .requiredOption('--es-label <text>', 'The rule\'s name, in Spanish')
-        .requiredOption('--es-text <text>', 'The text for the person the rule refuses or holds, in Spanish')
+        .description('Write what a staged rule tells the people it stops, in every language `changeset get` lists it under')
+        .requiredOption('--label <language=text>', 'The rule\'s name in one language, e.g. `es=Tope diario`; repeat it for each', byLanguage)
+        .requiredOption('--text <language=text>', 'The text for the person the rule refuses or holds, in one language; repeat it for each', byLanguage)
+        .requiredOption('--revision <revision>', 'The changeset\'s revision, as `changeset get` answers it: the words are written over only that content')
         .option('-f, --format <format>', 'Output format', 'table')
-        .action(async (id: string, entity: string, check: string, opts: { enLabel: string; enText: string; esLabel: string; esText: string; format: string }) => {
+        .action(async (id: string, entity: string, check: string, opts: { label: ReadonlyMap<string, string>; text: ReadonlyMap<string, string>; revision: string; format: string }) => {
             try {
                 const format = parseOutputFormat(opts.format);
                 const client = createClient();
                 const res = await client.contract.assistant.putCheckLabels(id, entity, check, {
-                    en: { label: opts.enLabel, description: opts.enText },
-                    es: { label: opts.esLabel, description: opts.esText },
+                    revision: opts.revision,
+                    labels: labelsOf(opts.label, opts.text),
                 });
                 printOutput(res, format);
             } catch (err) {
@@ -135,10 +155,11 @@ export function registerAssistantCommands(program: Command): void {
     changeset
         .command('discard <id>')
         .description('Discard a pending/stale changeset')
-        .action(async (id: string) => {
+        .requiredOption('--revision <revision>', 'The changeset\'s revision, as `changeset get` answers it: only that content is discarded')
+        .action(async (id: string, opts: { revision: string }) => {
             try {
                 const client = createClient();
-                await client.contract.assistant.discardChangeset(id);
+                await client.contract.assistant.discardChangeset(id, opts.revision);
                 console.log(`Discarded changeset ${id}.`);
             } catch (err) {
                 handleCommandError(err);

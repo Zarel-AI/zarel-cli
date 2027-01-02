@@ -2,7 +2,9 @@
 
 Public, published CLI over `@zarel-ai/sdk` (commander). It depends only on published packages —
 `@zarel-ai/sdk`, `@zarel-ai/audit-chain`, `@zarel-ai/audit-tsa`. It speaks to a tenant's runtime
-and contract APIs only: operator commands (tenant lifecycle) are deliberately not part of it.
+and contract APIs, and to the tenant API as a client of it (`zarel platform`, under a platform API
+key, over `client.platform`). What only the installation's own credential or an operator reaches is
+deliberately not part of it.
 
 ## Faithful layer
 
@@ -28,6 +30,12 @@ conversation with the application's identity provider, not one API call.
   through the ONE owner-only routine, `owner-only-file.ts`. The pasted-token names are spelled only
   in `retired-credentials.ts`, which checks their presence and warns; QI-003
   (`tests/fitness/one-long-lived-secret.test.ts`) holds all of this.
+- `zarel platform` (`commands/platform/`, `platform-client.ts`): its one credential is
+  `ZAREL_PLATFORM_API_KEY`, environment only like the other keys; `ZAREL_PLATFORM_API_URL` /
+  `platformBaseUrl` is never derived, `ZAREL_PLATFORM_IDENTITY_ORIGIN` / `platformIdentityOrigin`
+  falls back to the application's issuer, and both pass `parsers/credential-url.ts` (https, no
+  credentials) before any request. `tenants delete` asks through `confirm.ts`, the CLI's one typed
+  confirmation: refused when the input is no terminal, and no flag skips it.
 - `parsers/` input, `formatters/` (table | json | yaml), `printers/` output; defaults differ per
   command.
 - `error-handler.ts` — `ZarelAuthError` / `ZarelTimeoutError` / `ZarelAPIError` → exit 1; commands

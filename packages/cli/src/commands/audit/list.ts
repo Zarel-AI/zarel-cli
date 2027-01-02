@@ -12,6 +12,7 @@ import type {
 import { createClient } from '../../client';
 import { handleCommandError } from '../../error-handler';
 import { parseIntegerOption } from '../../parsers/numeric-options';
+import { instantWindow } from '../../parsers/instant-window';
 import { parseOutputFormat } from '../../parsers/output-format';
 import { printOutput } from '../../printers/output';
 
@@ -62,8 +63,8 @@ export function registerAuditListCommand(auditCmd: Command): void {
         .option('--category <slug>', 'topic_refusals: filter by category')
         .option('--reason <reason>', 'topic_refusals: filter by reason (matched | no_verdict)')
         .option('--verdict <verdict>', 'topic_refusals: filter by verdict')
-        .option('--from <iso8601>', 'Lower bound (inclusive) on created_at')
-        .option('--to <iso8601>', 'Upper bound (inclusive) on created_at')
+        .option('--from <instant>', 'Lower bound (inclusive; an instant in UTC ending in Z, or a bare day: its start) on created_at')
+        .option('--to <instant>', 'Upper bound (inclusive; an instant in UTC ending in Z, or a bare day: its last millisecond) on created_at')
         .option('--limit <n>', 'Max results per page (1–500, default 50)')
         .option('--cursor <opaque>', 'Continuation cursor from a previous page')
         .option('--all', 'Fetch every page (auto-paginate across cursors); --limit becomes the page size')
@@ -79,8 +80,7 @@ export function registerAuditListCommand(auditCmd: Command): void {
                         ...(opts.entity !== undefined ? { entity: opts.entity } : {}),
                         ...(opts.field !== undefined ? { field: opts.field } : {}),
                         ...(opts.bindingMode !== undefined ? { bindingMode: parseEnum(opts.bindingMode, BINDING_MODES, '--binding-mode') } : {}),
-                        ...(opts.from !== undefined ? { from: opts.from } : {}),
-                        ...(opts.to !== undefined ? { to: opts.to } : {}),
+                        ...instantWindow(opts),
                         ...(opts.limit !== undefined ? { limit: parseIntegerOption(opts.limit, '--limit') } : {}),
                         ...(opts.cursor !== undefined ? { cursor: opts.cursor } : {}),
                     };
@@ -98,8 +98,7 @@ export function registerAuditListCommand(auditCmd: Command): void {
                     ...(opts.category !== undefined ? { category: opts.category } : {}),
                     ...(opts.reason !== undefined ? { reason: parseEnum(opts.reason, TOPIC_REASONS, '--reason') } : {}),
                     ...(opts.verdict !== undefined ? { verdict: opts.verdict } : {}),
-                    ...(opts.from !== undefined ? { from: opts.from } : {}),
-                    ...(opts.to !== undefined ? { to: opts.to } : {}),
+                    ...instantWindow(opts),
                     ...(opts.limit !== undefined ? { limit: parseIntegerOption(opts.limit, '--limit') } : {}),
                     ...(opts.cursor !== undefined ? { cursor: opts.cursor } : {}),
                 };

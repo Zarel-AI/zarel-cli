@@ -24,6 +24,12 @@ export interface ZarelConfig {
     // Persisted locale preference (lowest priority in the resolution
     // chain: per-command --locale flag → ZAREL_LOCALE → this).
     locale?: string;
+    // The tenant API's base URL (`https://platform.<zone>/v1`), which `zarel platform` calls. It is the
+    // installation's, not a tenant's, so nothing derives it.
+    platformBaseUrl?: string;
+    // The origin of the identity host a platform API key is exchanged on. Derived from the configured
+    // application (`https://{tenant}.id.<zone>`) when omitted; an explicit value names another tenant's.
+    platformIdentityOrigin?: string;
 }
 
 // ── Paths ───────────────────────────────────────────────────────────────
@@ -79,7 +85,7 @@ export function saveConfig(config: ZarelConfig): void {
 
 // ── Get / Set / Delete / List ───────────────────────────────────────────
 
-const VALID_KEYS: ReadonlySet<string> = new Set(['tenant', 'baseUrl', 'contractBaseUrl', 'locale']);
+const VALID_KEYS: ReadonlySet<string> = new Set(['tenant', 'baseUrl', 'contractBaseUrl', 'locale', 'platformBaseUrl', 'platformIdentityOrigin']);
 
 export function isValidConfigKey(key: string): key is keyof ZarelConfig {
     return VALID_KEYS.has(key);

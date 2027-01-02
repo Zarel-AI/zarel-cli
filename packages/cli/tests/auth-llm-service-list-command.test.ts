@@ -13,9 +13,9 @@ const requests: string[] = [];
 
 const everyRole = {
     roles: [
-        { role: 'owner', grants: [{ on: 'llm/services/primary', actions: [{ use: {} }], version: 'v1' }] },
-        { role: 'public', grants: [{ on: 'llm/services/primary', actions: [{ use: { scope: ['contract'] } }], version: 'v2' }] },
-        { role: 'support', grants: [{ on: 'llm/services/other', actions: [{ use: {} }], version: 'v3' }, { on: 'entities', actions: [{ read: {} }], version: 'v4' }] },
+        { role: 'owner', grants: [{ on: 'llm/services/primary', statements: [{ actions: ['use'] }], version: 'v1' }] },
+        { role: 'public', grants: [{ on: 'llm/services/primary', statements: [{ actions: ['use'], scope: ['contract'] }], version: 'v2' }] },
+        { role: 'support', grants: [{ on: 'llm/services/other', statements: [{ actions: ['use'] }], version: 'v3' }, { on: 'entities', statements: [{ actions: ['read'] }], version: 'v4' }] },
     ],
 };
 

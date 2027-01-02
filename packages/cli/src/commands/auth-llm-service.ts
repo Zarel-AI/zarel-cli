@@ -20,11 +20,13 @@ const VALID_ACTIONS = new Set(['use']);
 
 type Scope = 'contract' | 'runtime';
 
-/** The scopes a grant's `use` holds; a bare `use` is the runtime plane. None for no grant. */
+/** The scopes a grant's `use` holds; one that writes no `scope` is the runtime plane. None for no grant. */
 function heldScopes(grant: AuthorizationGrant | null): Set<Scope> {
-    const statement = grant?.actions[0];
-    return new Set<Scope>(statement === undefined ? [] : grantQualifiers(statement)?.scope ?? ['runtime']);
+    const statement = grant?.statements[0];
+    return new Set<Scope>(statement === undefined ? [] : grantQualifiers(statement).scope ?? ['runtime']);
 }
+
+const useOver = (scopes: ReadonlySet<Scope>): { actions: ['use']; scope: Scope[] } => ({ actions: ['use'], scope: [...scopes].sort() });
 
 export function registerAuthLlmServiceCommands(program: Command): void {
     const cmd = program
@@ -52,8 +54,8 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                 for (const role of roles) {
                     const grant = role.grants.find((g) => g.on === onPath);
                     if (!grant) continue;
-                    for (const action of grant.actions) {
-                        const scopes = grantQualifiers(action)?.scope ?? ['runtime'];
+                    for (const statement of grant.statements) {
+                        const scopes = grantQualifiers(statement).scope ?? ['runtime'];
                         if (scopes.includes(opts.scope as 'contract' | 'runtime')) {
                             rows.push({ role: role.role, action: 'use', scope: opts.scope });
                         }
@@ -89,8 +91,8 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                     const scopes = heldScopes(current);
                     if (scopes.has(scope)) return null;
                     scopes.add(scope);
-                    const actions = [{ use: { scope: [...scopes].sort() } }];
-                    return current === null ? { kind: 'create', grant: { on: onPath, actions } } : { kind: 'patch', actions };
+                    const statements = [useOver(scopes)];
+                    return current === null ? { kind: 'create', grant: { on: onPath, statements } } : { kind: 'patch', statements };
                 });
                 console.log(`Granted ${opts.role}:${opts.action} on ${opts.scope}/${opts.service}.`);
             } catch (err) {
@@ -123,7 +125,7 @@ export function registerAuthLlmServiceCommands(program: Command): void {
                     if (!scopes.delete(scope)) return null;
                     return scopes.size === 0
                         ? { kind: 'delete' }
-                        : { kind: 'patch', actions: [{ use: { scope: [...scopes].sort() } }] };
+                        : { kind: 'patch', statements: [useOver(scopes)] };
                 });
                 console.log(`Revoked ${opts.role}:${opts.action} on ${opts.scope}/${opts.service}.`);
             } catch (err) {

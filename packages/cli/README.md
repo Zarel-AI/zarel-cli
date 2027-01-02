@@ -77,10 +77,14 @@ renews it; a session the provider no longer honours says "sign in again" and not
 | ------------ | --- | ----- |
 | `ZAREL_RUNTIME_API_KEY` | `zrl_sk_…` | runtime |
 | `ZAREL_CONTRACT_API_KEY` | `zrl_ck_…` | contract |
+| `ZAREL_PLATFORM_API_KEY` | `zrl_pk_…` | the tenant API (`zarel platform`) |
 
 The SDK exchanges the key for a 15-minute token itself and renews it. A key set for a plane takes
-precedence over a sign-in for that plane. Keys are read from the environment only. They are
-created on the application's Dashboard (`https://{host}.admin.<base>`), under Admin › API keys.
+precedence over a sign-in for that plane. Keys are read from the environment only: no command takes
+one as an argument, prints one or writes one to a file, and unsetting the variable removes it. The
+runtime and contract keys are created on the application's Dashboard
+(`https://{host}.admin.<base>`), under Admin › API keys; a platform key is issued by the
+installation's administrator, to a tenant that creates tenants (see [The tenant API](#the-tenant-api)).
 
 **Retired:** `ZAREL_RUNTIME_TOKEN`, `ZAREL_CONTRACT_TOKEN` and the `runtimeToken` / `contractToken`
 config keys are no longer read. The CLI warns when one is set and `zarel config set` refuses them;
@@ -96,6 +100,8 @@ Config is stored in `~/.zarel/config.json` and holds no credential. Environment 
 | `baseUrl` | `ZAREL_BASE_URL` | Runtime API base URL override |
 | `contractBaseUrl` | `ZAREL_CONTRACT_API_URL` | Contract API base URL override (auto-derived from `baseUrl` when absent) |
 | `locale` | `ZAREL_LOCALE` | Default locale for labels/descriptions |
+| `platformBaseUrl` | `ZAREL_PLATFORM_API_URL` | The tenant API's base URL (`https://platform.<zone>/v1`), for `zarel platform`. Never derived: it is the installation's, not a tenant's |
+| `platformIdentityOrigin` | `ZAREL_PLATFORM_IDENTITY_ORIGIN` | The identity host a platform key is exchanged on (`https://{tenant}.id.<zone>`). The configured application's when absent |
 | — | `ZAREL_API_VERSION` | Sends `X-Zarel-Api-Version: <value>` on every request (opt-in) |
 | — | `ZAREL_DEBUG` | When set, logs each HTTP request/response (and retries) to **stderr** |
 
@@ -121,9 +127,61 @@ zarel --debug runtime records list plans
 
 ## Commands
 
-Commands are organized by plane: `zarel runtime <resource> <verb>` and
-`zarel contract <resource> <verb>`. Top-level commands that are plane-independent:
+Commands are organized by plane: `zarel runtime <resource> <verb>`,
+`zarel contract <resource> <verb>` and, for a client of the tenant API,
+`zarel platform <resource> <verb>`. Top-level commands that are plane-independent:
 `config`, `trust-keys`, `verify`, `audit`, `receipts`, `refusals`.
+
+### The tenant API
+
+`zarel platform` creates and manages tenants, as a client of the tenant API (`client.platform` of
+`@zarel-ai/sdk`). Its only credential is a **platform API key**: it reaches the tenants its own
+tenant created and no others, and it can be revoked. A sign-in (`zarel login`) is not a credential
+for these commands.
+
+```bash
+# The key, from the environment only. The tenant API's address is the installation's; the key is
+# exchanged on the identity host of the tenant that holds it (the configured application's).
+read -rs ZAREL_PLATFORM_API_KEY && export ZAREL_PLATFORM_API_KEY   # typed or pasted unseen; or from your secret store
+zarel config set tenant acme
+zarel config set platformBaseUrl https://platform.zarel.ai/v1
+
+# Is the name free, then create the tenant with its owner. It is inactive until its status is set.
+# --llm-provider / --embedding-provider bound the providers the owner may set a credential for
+# (every provider when absent, none with --no-llm-provider / --no-embedding-provider); --webhooks
+# lets the owner manage event subscriptions.
+zarel platform tenants availability acme-shop
+zarel platform tenants create acme-shop --owner ana --llm-provider anthropic gemini --webhooks
+zarel platform tenants status acme-shop active
+
+# The tenant and its lifecycle state: active, or suspended while its status is inactive.
+# A deleted tenant answers 404, as one that does not exist.
+zarel platform tenants show acme-shop
+
+# Invite the owner (or reset their password). The code is delivered to the owner, never printed.
+zarel platform tenants owner-invitation acme-shop --owner ana --ttl-seconds 3600
+
+# Whether its owner can still administer it, and what it used of what its limits allow
+zarel platform tenants owner-invariant acme-shop
+zarel platform tenants api-calls acme-shop
+zarel platform tenants evidence-exports acme-shop
+zarel platform tenants storage acme-shop
+
+# Set a limit (`none` is unlimited); the answer is the limit in force
+zarel platform resource-limits set acme-shop records --max-count 10000
+zarel platform resource-limits set acme-shop api_calls_per_day --max-count none
+
+# Delete it. You are asked to type the tenant's name at a terminal: it cannot be undone, and no
+# tenant can be created under the name again. No option skips the question, and input that is
+# not a terminal is refused; a pipeline deletes through the SDK.
+zarel platform tenants delete acme-shop
+```
+
+Both addresses must be `https` (plain `http` is taken only for `localhost`) and carry no credentials.
+A refused key (`401`) may be revoked, or exchanged on an identity host that is not its tenant's; a
+tenant the key's tenant did not create answers `404`. What only the installation's own credential or
+an operator reaches — listing every tenant, issuing a platform key, replaying a job — has no
+command here.
 
 ### Conversation
 
@@ -152,15 +210,19 @@ zarel runtime conversation actions <session_key>
 Conversational contract authoring on the contract plane. The conversation stages edits
 into a single changeset; `changeset apply` is the **only** mutation and REQUIRES
 `--base`, the changeset's `base` as `changeset get` shows it (deliberate out-of-band consent
-over a known base).
+over a known base), and `--revision`, its `revision` as `changeset get` shows it: a changeset is
+applied, relabelled or discarded only as the content you were shown, and any other is refused
+`409 changeset_changed` with nothing written. `changeset get` answers both.
 
 ```bash
 zarel contract assistant session create --llm-service primary
 zarel contract assistant conversation send --session <key> --message "add an optional tier field to clients"
-zarel contract assistant changeset get <changeset_id>          # status, base, diff, YAML
-zarel contract assistant changeset apply <changeset_id> --base <base> \
+zarel contract assistant changeset get <changeset_id>          # status, base, revision, diff, YAML
+zarel contract assistant changeset apply <changeset_id> --base <base> --revision <revision> \
   [--force]                                                    # one version bump
-zarel contract assistant changeset discard <changeset_id>
+zarel contract assistant changeset label <changeset_id> <entity> <check> --revision <revision> \
+  --label <language=text> --text <language=text>               # a staged check's words, once per language (repeat both)
+zarel contract assistant changeset discard <changeset_id> --revision <revision>
 ```
 
 
@@ -285,6 +347,9 @@ zarel runtime events delete <subscriptionId>
 # List state-machine events (filter by entity OR instance, exactly one selector required)
 zarel runtime state-machine events --entity tickets
 zarel runtime state-machine events --instance <uuid>
+# One record's history, newest first: narrow by record, field, actor and dates; a page at a time, or every page with --all
+zarel runtime state-machine events --entity tickets --record 7 --from 2026-12-01T00:00:00Z --limit 20
+zarel runtime state-machine events --entity tickets --all
 
 # Approval requests — pending list + resolution
 zarel runtime approval-requests pending --role credit_analyst
@@ -360,6 +425,10 @@ zarel contract spec apply ./contract.yaml \
 # STRIPPED (reported in stripped_grants[] + audited). When more than the
 # server's threshold would be stripped the publish/apply fails 422 unless forced:
 zarel contract spec apply ./contract.yaml --replaces entities,flows --force
+
+# Add a fragment, a document made only of what it adds: `--adds` names its sections, and nothing deployed is
+# replaced (`diff` and `dry-run` take the same two options)
+zarel contract spec apply ./fragment.yaml --replaces none --adds entities,authorization
 
 # Print the deployed contract snapshot
 zarel contract spec snapshot --format yaml --output deployed.yaml
@@ -455,6 +524,11 @@ zarel audit evidence state_machine --output audit-evidence.tar.gz
 # Bound a large log with an inclusive seq range (--from/--to). The server
 # refuses an over-cap request with HTTP 413; narrow it with these flags.
 zarel audit evidence flows --from 1 --to 50000 --output audit-evidence.tar.gz
+
+# Each bundle downloaded is one evidence export of the tenant in the UTC month.
+# Where its usage limit caps them, an export past the limit is refused with HTTP 429
+# `evidence_export_limit` until the month ends; a refused or failed download is
+# not counted, and `zarel audit checkpoints` is no export.
 
 # Verify offline. --keys is a trust-keys manifest JSON; --tsa-roots (optional) is
 # a PEM of pinned RFC 3161 TSA roots to also verify external anchoring.
@@ -559,7 +633,7 @@ zarel audit list binding_violations --entity Account --binding-mode immutable
 zarel audit list topic_refusals --category investment_advice --reason matched
 
 # Shared filters + pagination + output format:
-#   --from/--to <iso8601>   inclusive created_at bounds
+#   --from/--to <instant>   inclusive created_at bounds: an instant in UTC, or a bare day (its start, its last millisecond)
 #   --limit <n>             page size (1–500, default 50)
 #   --cursor <opaque>       continuation cursor from a previous page
 #   --all                   auto-paginate across cursors (--limit = page size)
@@ -589,8 +663,8 @@ zarel receipts list --signal refusal
 zarel receipts list --trace-id 3f2b0c1e-…
 
 # Filters + pagination + output format:
-#   --from/--to <iso8601>   inclusive created_at bounds
-#   --limit <n>             page size (1–100, default 50)
+#   --from/--to <instant>   inclusive created_at bounds: an instant in UTC, or a bare day (its start, its last millisecond)
+#   --limit <n>             page size (1–500, default 50)
 #   --cursor <opaque>       continuation cursor from a previous page
 #   --all                   auto-paginate across cursors (--limit = page size)
 #   -f, --format <fmt>      table (default) | json | yaml
