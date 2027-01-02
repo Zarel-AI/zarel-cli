@@ -3,7 +3,7 @@
 /**
  * `zarel contract spec apply|diff` take a required `--replaces <all|root,root>` where `--mode` used to be. It is parsed
  * once, into what the SDK sends: the word `all`, or the list of roots. A value naming a root the contract does not have is
- * refused before any request is made, and so is a run that gives none.
+ * refused before any request is made, and so is a run that gives none. `--adds` is the same parse, for a fragment.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -59,6 +59,20 @@ describe('contract spec --replaces', () => {
     it('diff sends the same parse', async () => {
         await run('spec', 'diff', file, '--replaces', 'flows', '--format', 'json');
         expect(diff).toHaveBeenCalledWith(expect.objectContaining({ replaces: { kind: 'only', only: ['flows'] } }));
+    });
+
+    it.each([['apply', publish], ['diff', diff]] as const)('%s sends a fragment as what it adds, replacing nothing', async (verb, sent) => {
+        await run('spec', verb, file, '--replaces', 'none', '--adds', 'all', '--format', 'json');
+        expect(sent).toHaveBeenCalledWith(expect.objectContaining({ replaces: { kind: 'none' }, adds: { kind: 'all' } }));
+    });
+
+    it('sends no `adds` when none is named, and refuses one naming an unknown root', async () => {
+        await run('spec', 'apply', file, '--replaces', 'all');
+        expect(publish.mock.calls[0]?.[0]).not.toHaveProperty('adds');
+        publish.mockClear();
+        await run('spec', 'apply', file, '--replaces', 'none', '--adds', 'nonsense');
+        expect(publish).not.toHaveBeenCalled();
+        expect(process.exitCode).toBe(1);
     });
 
     it.each(['apply', 'diff'])('%s refuses a run that names no --replaces, and sends nothing', async (verb) => {

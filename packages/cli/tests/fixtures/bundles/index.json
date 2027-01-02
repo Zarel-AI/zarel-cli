@@ -195,16 +195,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_e0ec80055b314611",
+                    "kid": "k_23a9bed433007f5d",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "4OyABVsxRhGPu3E_8DfsoiSjwhzkv54G-uIpPrcYAjc"
+                    "public_key_b64": "I6m-1DMAf13X1j2vtkITmm4s_Zc4aChlY1aYd3xsnAw"
                 },
                 {
-                    "kid": "k_36a0221a0eae5865",
+                    "kid": "k_a19cf782fff886ae",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "NqAiGg6uWGWrDNzbnf8ELyxxlDd-kOXoCa01vKTSZ4A"
+                    "public_key_b64": "oZz3gv_4hq59hiR_v2SSywy8LdUnd8MbYNcIJjnLcIE"
+                },
+                {
+                    "kid": "k_4347361e80fba665",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "Q0c2HoD7pmVcmWhposme5xNIgmFAFGT7zhDitCOH3aA"
                 }
             ]
         }
@@ -216,16 +222,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_ef3e0b5332a8112a",
+                    "kid": "k_f04562b4807ebe68",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "7z4LUzKoESqIbtatHmL6NeBeRzClaVCcVUBvPXyQU90"
+                    "public_key_b64": "8EVitIB-vmi5Srfh6KL3Hj8d329G_IPXv2WHI26CcvI"
                 },
                 {
-                    "kid": "k_811bee0d0bc45858",
+                    "kid": "k_0302b3431fb7b46f",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "gRvuDQvEWFhx4HgeH5TVYFGR4lBG3wAGB1Imop5oqVE"
+                    "public_key_b64": "AwKzQx-3tG8Msyg-tIHl5bKZewz_9jA_lkoMiGiMlZI"
+                },
+                {
+                    "kid": "k_bf1aae5edf33df33",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "vxquXt8z3zMn0rBBwHNqS3OUbnOiKflt0baglAD5TeA"
                 }
             ]
         }
@@ -237,16 +249,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_5e2f30406add5d85",
+                    "kid": "k_b05ace3d0fc6ee0b",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "Xi8wQGrdXYVqLsbouBayyGrIkYiViLMLS0rybpEJY2U"
+                    "public_key_b64": "sFrOPQ_G7gsmVsbqd1052yxD6Tglrc87eSkDGwb4mOA"
                 },
                 {
-                    "kid": "k_3af6b2766938492a",
+                    "kid": "k_0155e14ac7eef37f",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "Ovaydmk4SSrwrrDrH9zysUj9sfWRmmch0m1O98OuOfo"
+                    "public_key_b64": "AVXhSsfu8395f761UTM94MRnr4osxGXmrUFi4H1WFh4"
+                },
+                {
+                    "kid": "k_06a03ef8941aa066",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "BqA--JQaoGYAnBo9dFPSa3hn8fxLRncXd1XozCI5Boo"
                 }
             ]
         }
@@ -258,16 +276,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_447a3fbfa550c4c7",
+                    "kid": "k_3819f0ace638d8b9",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "RHo_v6VQxMfuGYyjyaOBNmgcauMS4nrkOhipBm6Usj4"
+                    "public_key_b64": "OBnwrOY42LnlOH4THRa98YTru91iXtgREzT-ARI6ABo"
                 },
                 {
-                    "kid": "k_f8ac431972d5a624",
+                    "kid": "k_ecf817aca33a837c",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "-KxDGXLVpiR-86-35Vsr198vm0-UDqkXUGm7fd35nLE"
+                    "public_key_b64": "7PgXrKM6g3wSZo0EFGPsmqIRb4bAzN0u7s7rNBhIINo"
+                },
+                {
+                    "kid": "k_35b613a7864ea26f",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "NbYTp4ZOom_OUIaqwEKeGhqpaIDKSwOqqn9VP-HoL-4"
                 }
             ]
         }
@@ -279,16 +303,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_15157305596273b3",
+                    "kid": "k_f75f70c54f318ccb",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "FRVzBVlic7OjdmFhf7YIt_vRapzOBZoyHYI95zIZU6U"
+                    "public_key_b64": "919wxU8xjMv3muccYh9hpYwzrZ3Gzz3yIay-w29V0Pw"
                 },
                 {
-                    "kid": "k_750c0efd5beffb4b",
+                    "kid": "k_8632ae105c63330a",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "dQwO_Vvv-0uNgZIlv4IOPsYMAPBZZtZnMxeH--U8MDw"
+                    "public_key_b64": "hjKuEFxjMwq-wYSVbkhP_RHCVAvDzhlPw0WjftNAiZk"
+                },
+                {
+                    "kid": "k_68d6bd1bda974f50",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "aNa9G9qXT1CZMFYw0Jt6Mg7vqbTahenKiQMtIQtYJH0"
                 }
             ]
         }
@@ -300,16 +330,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_ec7b20168214be92",
+                    "kid": "k_50b397e731c55482",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "7HsgFoIUvpJ5hUJP5CDB98JJBR_Kaz1hNSzYoEmvfSo"
+                    "public_key_b64": "ULOX5zHFVIJEw6YUXZT-NV1WZ-c2POjcS7BuqCiHmdU"
                 },
                 {
-                    "kid": "k_ad2a4996642c1aa0",
+                    "kid": "k_96d4e488a8efd4ff",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "rSpJlmQsGqBXEpcycI-PjyDNr-TOBa55yQ3uUn7zcqE"
+                    "public_key_b64": "ltTkiKjv1P_Nbl_DEWgoHwyo69k0EhlTa2nQ94aNC_0"
+                },
+                {
+                    "kid": "k_be4d5e5526808846",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "vk1eVSaAiEa6t_pJXOksXkcdlrQ4tAzjDvmJNaF_vOU"
                 }
             ]
         }
@@ -321,16 +357,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_0692ee68773d6375",
+                    "kid": "k_1aec07c211d6eb87",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "BpLuaHc9Y3UC8q7cipV-Vi4wUsJiZY-0_oAyyctE_DM"
+                    "public_key_b64": "GuwHwhHW64dOsF-QCdNFcwE4Yq062ImaAvGH2r0rHKQ"
                 },
                 {
-                    "kid": "k_27dc866d603014f6",
+                    "kid": "k_d8c9d004001d9118",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "J9yGbWAwFPZRR0s1jTOec_yvZ-j2X6D946kAnBf_5b4"
+                    "public_key_b64": "2MnQBAAdkRjmRJiB3zl0xMzrLLBYv9cZk_FUAp4ATCg"
+                },
+                {
+                    "kid": "k_44cc648e9e5bdfb8",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "RMxkjp5b37hVp3UnChN1bPIgpVMvTrf5UUZqG2Kz0uc"
                 }
             ]
         }
@@ -342,16 +384,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_adf3e789cd0f3feb",
+                    "kid": "k_c9715a6cfd5e34ab",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "rfPnic0PP-u3K1eaJzskF7T1A438QKWLQ0ygxgdZXPc"
+                    "public_key_b64": "yXFabP1eNKvTBSbBv35y12Jws1ySqgGkT2e0D3ySCVY"
                 },
                 {
-                    "kid": "k_25cbd2feb5f643bb",
+                    "kid": "k_5dcd37048c862711",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "JcvS_rX2Q7tJzoULjr7OIscHpRM-u-HRG3TdmMf54g4"
+                    "public_key_b64": "Xc03BIyGJxGGnDafmpgJoGPq9roMriXzzqg6FPKIgJc"
+                },
+                {
+                    "kid": "k_53b4147cc14b02c3",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "U7QUfMFLAsMN3LZT7z5L7vxStMgaS8OpZa5M71Sj83I"
                 }
             ]
         }
@@ -363,16 +411,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_7dca95e23e78181c",
+                    "kid": "k_10727e036ec443ad",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "fcqV4j54GBxZ1Ozkrt7_DzxRPXWTdq60pOn8XCDNcF8"
+                    "public_key_b64": "EHJ-A27EQ62Ossbbhi1Ak9Dv_6Yqlfy8EOawJW2zHLM"
                 },
                 {
-                    "kid": "k_249587e118982f1d",
+                    "kid": "k_8ff370d3a195f160",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "JJWH4RiYLx1pxYWPsRdnwtMROtoQ4_H7wAiQYgbDR0Q"
+                    "public_key_b64": "j_Nw06GV8WC9aqh3XUoVy5EKCIdBpzc9ZUsSx2L0a_c"
+                },
+                {
+                    "kid": "k_ab49d9a52ebc502e",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "q0nZpS68UC5xGRUv29eieC4Q1nPYbWY2hRUMlikWT4E"
                 }
             ]
         }
@@ -384,16 +438,22 @@
             "schema_version": "1.0",
             "keys": [
                 {
-                    "kid": "k_65d12e9b745957bc",
+                    "kid": "k_18799f84ef2c63e9",
                     "algorithm": "Ed25519",
                     "purpose": "checkpoint",
-                    "public_key_b64": "ZdEum3RZV7zQhzvrUW1zOYCbo5q7uoLPwGTt65-Ard0"
+                    "public_key_b64": "GHmfhO8sY-mR70EUIsM8oyL7Fx9ghXxuv-ddt2EEksE"
                 },
                 {
-                    "kid": "k_c2263dc324d59a0a",
+                    "kid": "k_07fc669c0f447734",
                     "algorithm": "Ed25519",
                     "purpose": "bundle",
-                    "public_key_b64": "wiY9wyTVmgohdJFAHHqpl9YdJhyRkgEz3i569ep-Qu4"
+                    "public_key_b64": "B_xmnA9EdzTypIG-ViVyJbseLaktvMdJKLzHetRtTas"
+                },
+                {
+                    "kid": "k_b6779b4c22c88370",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "tnebTCLIg3C_8qVs50SB7M6pSSPhco7Kr0O9kehZz4o"
                 }
             ]
         }
@@ -600,6 +660,33 @@
                     "algorithm": "Ed25519",
                     "purpose": "custody",
                     "public_key_b64": "NiLcIMilL_yfUb4CYbeGrsg64T7asDaPDlYqy2QuQZ0"
+                }
+            ]
+        }
+    },
+    "checkpointed-a-day-apart": {
+        "describes": "four events whose chain then stood idle: a checkpoint over seq 2, one over seq 4 an hour later, and two more over the same head, each a day after the last. An idle chain is signed once a day, so its run holds checkpoints a day apart at one seq, and the bundle verifies",
+        "archive": "checkpointed-a-day-apart.tgz",
+        "trustKeys": {
+            "schema_version": "1.0",
+            "keys": [
+                {
+                    "kid": "k_faa2c4b5598a9ce7",
+                    "algorithm": "Ed25519",
+                    "purpose": "checkpoint",
+                    "public_key_b64": "-qLEtVmKnOc2smC6ueLakOHd7E1LS8F8L0NHhAyDWsk"
+                },
+                {
+                    "kid": "k_3422b18fb0d65aa1",
+                    "algorithm": "Ed25519",
+                    "purpose": "bundle",
+                    "public_key_b64": "NCKxj7DWWqHn_urkL8arpvUCX_Y_1WMnBIVN-zqBKP4"
+                },
+                {
+                    "kid": "k_199a1b54ac0b0bb7",
+                    "algorithm": "Ed25519",
+                    "purpose": "custody",
+                    "public_key_b64": "GZobVKwLC7drF81vnMw2s7wZMy4iiru6McwtSj1kvHs"
                 }
             ]
         }

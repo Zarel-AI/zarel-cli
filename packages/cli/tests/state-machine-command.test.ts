@@ -59,6 +59,40 @@ describe('state-machine command', () => {
         expect(mockStateMachine.listEvents).toHaveBeenCalledWith(expect.objectContaining({ entity_name: 'tickets' }));
     });
 
+    it('events forwards the record, the dates and the page', async () => {
+        const program = new Command();
+        registerStateMachineCommands(program);
+
+        await program.parseAsync(
+            ['state-machine', 'events', '--entity', 'tickets', '--record', '7', '--field', 'status', '--actor', 'ana', '--from', '2026-12-01T00:00:00Z', '--limit', '20', '--cursor', 'c1'],
+            { from: 'user' },
+        );
+
+        expect(mockListEvents).toHaveBeenCalledWith({
+            entity_name: 'tickets', record_id: 7, field_name: 'status', actor: 'ana', from: '2026-12-01T00:00:00Z', limit: 20, cursor: 'c1',
+        });
+    });
+
+    it('events reads a bare day as its instants in UTC', async () => {
+        const program = new Command();
+        registerStateMachineCommands(program);
+        await program.parseAsync(['state-machine', 'events', '--entity', 'tickets', '--from', '2026-12-01', '--to', '2026-12-01'], { from: 'user' });
+        expect(mockListEvents).toHaveBeenCalledWith({ entity_name: 'tickets', from: '2026-12-01T00:00:00.000Z', to: '2026-12-01T23:59:59.999Z' });
+    });
+
+    it('events --all walks every page and prints them as one list', async () => {
+        const { printOutput } = jest.requireMock('../src/printers/output') as { printOutput: jest.Mock };
+        mockListEvents.mockReturnValueOnce({
+            async *[Symbol.asyncIterator]() { yield { id: 'a' }; yield { id: 'b' }; },
+        });
+        const program = new Command();
+        registerStateMachineCommands(program);
+
+        await program.parseAsync(['state-machine', 'events', '--entity', 'tickets', '--all'], { from: 'user' });
+
+        expect(printOutput).toHaveBeenCalledWith({ count: 2, events: [{ id: 'a' }, { id: 'b' }], next_cursor: null }, 'table');
+    });
+
     it('replay forwards instance id + parsed config', async () => {
         const program = new Command();
         registerStateMachineCommands(program);

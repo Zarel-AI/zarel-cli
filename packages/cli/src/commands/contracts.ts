@@ -6,6 +6,7 @@ import { Command } from 'commander';
 import { stringify as yamlStringify } from 'yaml';
 // `contracts` is a contract-plane command: it calls `client.contract.*`.
 import type {
+    SpecAdds,
     SpecReplaces,
     SpecReplaceableRoot,
     PublicationDiff,
@@ -75,25 +76,27 @@ export function registerContractSpecCommands(parent: Command): void {
     contractsCmd
         .command('apply <file>')
         .description('Publish a YAML spec (POST /contract/spec/publish); see what it would change first with `diff`')
-        .requiredOption('-r, --replaces <roots>', 'What the file replaces: "all", or a comma list of root sections (a listed section the file leaves out becomes empty; one not listed is kept)')
+        .requiredOption('-r, --replaces <roots>', 'What the file replaces: "all", a comma list of root sections (a listed section the file leaves out becomes empty; one not listed is kept), or "none"')
+        .option(...ADDS)
         .option('-e, --expected-base <base>', 'Optimistic concurrency: reject if the deployed base (version, labels and every row a document declares) differs from the one `diff --base-only` printed')
         .option('--force', 'Proceed even when plan-as-ceiling enforcement would strip more than the server threshold of over-budget grants')
         .option('-f, --format <format>', 'Output format', 'json')
         .action(async (file: string, opts: {
             replaces: string;
+            adds?: string;
             expectedBase?: string;
             force?: boolean;
             format: string;
         }) => {
             try {
-                const replaces = parseReplaces(opts.replaces);
+                const scope = parseScope(opts);
                 const format = parseOutputFormat(opts.format);
                 const files = readContractFiles(file);
                 const client = createClient();
 
                 const response = await client.contract.spec.publish({
                     files,
-                    replaces,
+                    ...scope,
                     ...(opts.expectedBase !== undefined ? { expected_base: opts.expectedBase } : {}),
                     ...(opts.force ? { force: true } : {}),
                 });
@@ -141,17 +144,18 @@ export function registerContractSpecCommands(parent: Command): void {
         .command('diff <file>')
         .description('Diff a local YAML spec against the deployed one (POST /contract/spec/diff)')
         .option('-f, --format <format>', 'Output format: markdown | json', 'markdown')
-        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", or a comma list of root sections')
+        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", a comma list of root sections, or "none"')
+        .option(...ADDS)
         .option('--force', 'Diff the publish that --force would make, past the strip threshold of over-budget grants')
         .option('--base-only', 'Print only the base this preview of the file was made over (what apply --expected-base names) and exit')
-        .action(async (file: string, opts: { format: string; replaces: string; force?: boolean; baseOnly?: boolean }) => {
+        .action(async (file: string, opts: { format: string; replaces: string; adds?: string; force?: boolean; baseOnly?: boolean }) => {
             try {
                 const client = createClient();
 
                 const { structural, semanticByLocale } = readContractFiles(file);
                 const diff = await client.contract.spec.diff({
                     proposed_spec: structural,
-                    replaces: parseReplaces(opts.replaces),
+                    ...parseScope(opts),
                     ...(semanticByLocale ? { semantic_by_locale: semanticByLocale } : {}),
                     ...(opts.force ? { force: true } : {}),
                 });
@@ -221,7 +225,8 @@ export function registerContractSpecCommands(parent: Command): void {
         .option('--to <iso>', 'Replay window end (ISO-8601). Overrides --replay-window when given with --from.')
         .option('--filter-flow <flow>', 'Restrict replay to traces in a specific flow')
         .option('--filter-user <user>', 'Restrict replay to traces owned by a specific user')
-        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", or a comma list of root sections')
+        .requiredOption('-r, --replaces <roots>', 'What the file would replace: "all", a comma list of root sections, or "none"')
+        .option(...ADDS)
         .option('--force', 'Dry-run the publish that --force would make, past the strip threshold of over-budget grants')
         .option('-f, --format <format>', 'Output format (when not watching): json | markdown', 'markdown')
         .option('--watch', 'Poll the report status until completion (default: print report id and exit)', false)
@@ -233,6 +238,7 @@ export function registerContractSpecCommands(parent: Command): void {
             filterFlow?: string;
             filterUser?: string;
             replaces: string;
+            adds?: string;
             force?: boolean;
             format: string;
             watch?: boolean;
@@ -245,7 +251,7 @@ export function registerContractSpecCommands(parent: Command): void {
 
                 const request: SpecDryRunSubmitRequest = {
                     proposed_spec: structural,
-                    replaces: parseReplaces(opts.replaces),
+                    ...parseScope(opts),
                     ...(semanticByLocale ? { semantic_by_locale: semanticByLocale } : {}),
                     ...(opts.force ? { force: true } : {}),
                     replay_window: window,
@@ -304,12 +310,20 @@ export function registerContractSpecCommands(parent: Command): void {
         });
 }
 
-function parseReplaces(raw: string): SpecReplaces {
-    if (raw === 'all') return { kind: 'all' };
+/** What the file adds to: a fragment's sections, written into what is deployed with nothing removed. */
+const ADDS = ['-a, --adds <roots>', 'What the file adds to, removing nothing: "all", or a comma list of root sections (a fragment goes with `--replaces none` and the sections it carries here)'] as const;
+
+/** The request's two selectors, as its flags state them. */
+function parseScope(opts: { readonly replaces: string; readonly adds?: string }): { readonly replaces: SpecReplaces; readonly adds?: SpecAdds } {
+    return { replaces: parseRoots('--replaces', opts.replaces), ...(opts.adds !== undefined ? { adds: parseRoots('--adds', opts.adds) } : {}) };
+}
+
+function parseRoots(flag: string, raw: string): SpecReplaces {
+    if (raw === 'all' || raw === 'none') return { kind: raw };
     const roots = raw.split(',').map((root) => root.trim()).filter((root) => root !== '');
     const unknown = roots.filter((root) => !(SPEC_REPLACEABLE_ROOTS as readonly string[]).includes(root));
     if (roots.length === 0 || unknown.length > 0) {
-        throw new Error(`Unknown --replaces value: ${unknown.length > 0 ? unknown.join(', ') : raw}. Expected 'all' or a comma list of: ${SPEC_REPLACEABLE_ROOTS.join(', ')}.`);
+        throw new Error(`Unknown ${flag} value: ${unknown.length > 0 ? unknown.join(', ') : raw}. Expected 'all', 'none' or a comma list of: ${SPEC_REPLACEABLE_ROOTS.join(', ')}.`);
     }
     return { kind: 'only', only: roots as SpecReplaceableRoot[] };
 }

@@ -18,6 +18,15 @@ export function resolveContractApiKey(): string | undefined {
 }
 
 /**
+ * The platform API key (`zrl_pk_…`) of a client of the tenant API, which the SDK exchanges on its
+ * tenant's identity host. The only credential `zarel platform` takes, and as the other keys:
+ * environment only, never an argument, never written to the CLI's files.
+ */
+export function resolvePlatformApiKey(): string | undefined {
+    return process.env.ZAREL_PLATFORM_API_KEY || undefined;
+}
+
+/**
  * Resolve the tenant name.
  * Priority: ZAREL_TENANT env var → config file → undefined.
  */
@@ -51,6 +60,28 @@ export function resolveContractBaseUrl(): string | undefined {
     const runtimeBaseUrl = resolveBaseUrl();
     if (!runtimeBaseUrl) return undefined;
     return deriveAdminHost(runtimeBaseUrl);
+}
+
+/**
+ * Resolve the tenant API's base URL (`https://platform.<zone>/v1`).
+ * Priority: ZAREL_PLATFORM_API_URL env var → config file `platformBaseUrl` key → undefined: the
+ * tenant API is the installation's, not a tenant's, so nothing derives it.
+ */
+export function resolvePlatformBaseUrl(): string | undefined {
+    return process.env.ZAREL_PLATFORM_API_URL || loadConfig().platformBaseUrl || undefined;
+}
+
+/**
+ * Resolve the origin of the identity host a platform API key is exchanged on: its tenant's.
+ *
+ * Priority:
+ *   1. ZAREL_PLATFORM_IDENTITY_ORIGIN env var
+ *   2. config file `platformIdentityOrigin` key
+ *   3. the configured application's identity provider (`resolveApplication().issuer`)
+ *   4. undefined — no application is configured
+ */
+export function resolvePlatformIdentityOrigin(): string | undefined {
+    return process.env.ZAREL_PLATFORM_IDENTITY_ORIGIN || loadConfig().platformIdentityOrigin || resolveApplication().issuer;
 }
 
 /**

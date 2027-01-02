@@ -6,6 +6,7 @@ import { createClient } from '../client';
 import { handleCommandError } from '../error-handler';
 import { parseOutputFormat } from '../parsers/output-format';
 import { printOutput } from '../printers/output';
+import { instantWindow } from '../parsers/instant-window';
 
 /** What `--expect` spells, as the API names it. */
 const EXPECTATIONS: ReadonlyMap<string, RefusedWriteExpectation> = new Map([['should-pass', 'should_pass'], ['rightly-refused', 'rightly_refused']]);
@@ -33,15 +34,14 @@ export function registerRefusalsCommands(program: Command): void {
     refusals
         .command('list')
         .description('What was refused, grouped by cause, the most frequent first (needs read on audit/traces)')
-        .option('--from <iso8601>', 'Lower bound (inclusive); 30 days before --to when absent')
-        .option('--to <iso8601>', 'Upper bound (inclusive); now when absent. The window is 90 days at most')
+        .option('--from <instant>', 'Lower bound (inclusive; an instant in UTC ending in Z, or a bare day: its start); 30 days before --to when absent')
+        .option('--to <instant>', 'Upper bound (inclusive; an instant in UTC ending in Z, or a bare day: its last millisecond); now when absent. The window is 90 days at most')
         .option('-f, --format <format>', 'Output format', 'table')
         .action(async (opts: { from?: string; to?: string; format: string }) => {
             await answering(async () => {
                 const format = parseOutputFormat(opts.format);
                 printOutput(await createClient().runtime.refusals.list({
-                    ...(opts.from !== undefined ? { from: opts.from } : {}),
-                    ...(opts.to !== undefined ? { to: opts.to } : {}),
+                    ...instantWindow(opts),
                 }), format);
             });
         });

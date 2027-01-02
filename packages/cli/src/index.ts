@@ -6,6 +6,7 @@ import { thrownTextOf } from '@zarel-ai/sdk';
 import { Command } from 'commander';
 import { registerRuntimeCommands } from './commands/runtime';
 import { registerContractCommands } from './commands/contract';
+import { registerPlatformCommands } from './commands/platform';
 import { registerConfigCommands } from './commands/config';
 // Sign-in through the application's identity provider
 import { registerLoginCommand } from './commands/login';
@@ -49,6 +50,7 @@ program.hook('preAction', () => {
 // Plane-namespaced groups
 registerRuntimeCommands(program);
 registerContractCommands(program);
+registerPlatformCommands(program);
 
 // CLI-local commands
 registerLoginCommand(program);

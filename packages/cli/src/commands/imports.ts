@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
 import { Command } from 'commander';
-import { snapshotImportRefusals, type SnapshotImportFile } from '@zarel-ai/sdk';
+import { snapshotImportRefusals, type SnapshotImportFile, type SnapshotImportModes } from '@zarel-ai/sdk';
 import { createClient } from '../client';
 import { handleCommandError } from '../error-handler';
-import { readJsonFile } from '../parsers/json-input';
+import { parseJsonValue, readBytes } from '../parsers/json-input';
 import { parseOutputFormat } from '../parsers/output-format';
 import { printOutput } from '../printers/output';
+
+/** A package is known by its bytes, never by the file's name. */
+const isGzip = (content: Uint8Array): boolean => content[0] === 0x1f && content[1] === 0x8b;
 
 export function registerImportCommands(program: Command): void {
     const importsCmd = program
@@ -15,7 +18,7 @@ export function registerImportCommands(program: Command): void {
 
     importsCmd
         .command('snapshot <file>')
-        .description('Import a snapshot file (*.data.json) through the public API')
+        .description('Import a snapshot (*.data.json, or a package with its files, *.snapshot.tar.gz) through the public API')
         .option('-m, --mode <mode>', 'Import mode: clean|restore', 'clean')
         .option('-v, --validation-mode <mode>', 'Validation mode: fail-fast|collect-errors', 'fail-fast')
         .option('-f, --format <format>', 'Output format', 'json')
@@ -27,12 +30,14 @@ export function registerImportCommands(program: Command): void {
                 if (opts.mode !== 'clean' && opts.mode !== 'restore') {
                     throw new Error(`--mode must be clean or restore, got '${opts.mode}'`);
                 }
-                const data = readJsonFile<SnapshotImportFile>(file, 'Snapshot import file');
-                const started = await client.runtime.imports.snapshot({
-                    data,
+                const modes: SnapshotImportModes = {
                     mode: opts.mode,
                     validation_mode: opts.validationMode === 'collect-errors' ? 'collect-errors' : 'fail-fast',
-                });
+                };
+                const content = readBytes(file);
+                const started = isGzip(content)
+                    ? await client.runtime.imports.importPackage(content, modes)
+                    : await client.runtime.imports.snapshot({ data: parseJsonValue<SnapshotImportFile>(new TextDecoder().decode(content), 'Snapshot import file'), ...modes });
                 // The import is a job: wait for it to settle, so what is printed is how it ended.
                 const job = await client.runtime.jobs.settle(started);
                 printOutput(job, format);

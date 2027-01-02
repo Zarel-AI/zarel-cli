@@ -126,6 +126,18 @@ describe('zarel verify — audit bundle', () => {
         expect(res.verdict?.ok).toBe(true);
         expect(res.verdict?.checkpointsVerified).toBe(1);
     });
+
+    // A chain whose head does not move is signed once a day, not at every hourly run: its run of
+    // checkpoints holds several at one seq, a day apart. Nothing in a verdict depends on how long
+    // passed between two checkpoints, only on their links, their order and what each one signs.
+    it('verifies an idle chain whose checkpoints are a day apart → GREEN, every one of them verified', async () => {
+        const res = await verify('checkpointed-a-day-apart');
+        expect(res.integrity.ok).toBe(true);
+        expect(res.verdict?.ok).toBe(true);
+        expect(res.verdict?.failures).toEqual([]);
+        expect(res.verdict?.checkpointsVerified).toBe(4);
+        expect([res.verdict?.attestedRange, res.verdict?.unattestedTail]).toEqual([{ from: 1, to: 4 }, null]);
+    });
 });
 
 // The manifest's validity window must flow through toTrustKeys()

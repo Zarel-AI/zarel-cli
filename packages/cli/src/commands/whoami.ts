@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2026 Nicolas Moreno
 import { Command } from 'commander';
-import { resolveApplication, resolveContractApiKey, resolveRuntimeApiKey } from '../auth';
+import { resolveApplication, resolveContractApiKey, resolvePlatformApiKey, resolveRuntimeApiKey } from '../auth';
 import { handleCommandError } from '../error-handler';
 import { sessionFor } from '../credentials';
 import { displayClaims } from '../oidc';
@@ -24,6 +24,7 @@ export function registerWhoamiCommand(program: Command): void {
                 if (application.issuer === undefined) throw noApplicationToSignInTo();
                 if (resolveRuntimeApiKey() !== undefined) printStdout('The runtime plane uses ZAREL_RUNTIME_API_KEY, which takes precedence over a sign-in.');
                 if (resolveContractApiKey() !== undefined) printStdout('The contract plane uses ZAREL_CONTRACT_API_KEY, which takes precedence over a sign-in.');
+                if (resolvePlatformApiKey() !== undefined) printStdout('The `zarel platform` commands use ZAREL_PLATFORM_API_KEY: a sign-in is not a credential for them.');
                 const login = new LoginSession(application.issuer, application.runtimeResource);
                 const claims = displayClaims(await login.accessToken(application.runtimeResource, { fresh: true }));
                 // The name the sign-in stored: the token names the person only by a reference (ADR-0153 Amendment 15).

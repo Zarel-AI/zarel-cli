@@ -31,6 +31,11 @@ describe('zarel refusals', () => {
         expect(printOutput).toHaveBeenCalledWith({ groups: [], more: false }, 'json');
     });
 
+    it('list reads a bare day as its instants in UTC', async () => {
+        await run('list', '--from', '2026-12-01', '--to', '2026-12-02');
+        expect(mockRefusals.list).toHaveBeenCalledWith({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-02T23:59:59.999Z' });
+    });
+
     it.each([['should-pass', 'should_pass'], ['rightly-refused', 'rightly_refused']])('mark --expect %s sends %s', async (spelled, sent) => {
         await run('mark', 'v1', '--expect', spelled);
         expect(mockRefusals.mark).toHaveBeenCalledWith('v1', sent);

@@ -60,41 +60,49 @@ describe('contract assistant command', () => {
         expect(mockAssistant.getChangeset).toHaveBeenCalledWith('cs-1');
     });
 
-    it('changeset apply REQUIRES and passes base, and --force', async () => {
-        await run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--force');
-        expect(mockAssistant.applyChangeset).toHaveBeenCalledWith('cs-1', { base: 'v5', force: true });
+    it('changeset apply REQUIRES and passes base and the revision shown, and --force', async () => {
+        await run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--revision', 'r1', '--force');
+        expect(mockAssistant.applyChangeset).toHaveBeenCalledWith('cs-1', { base: 'v5', revision: 'r1', force: true });
     });
 
     it('changeset apply without --base errors (consent over a known base)', async () => {
-        await expect(run('assistant', 'changeset', 'apply', 'cs-1')).rejects.toBeTruthy();
+        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--revision', 'r1')).rejects.toBeTruthy();
+        expect(mockAssistant.applyChangeset).not.toHaveBeenCalled();
+    });
+
+    it('changeset apply without --revision errors (a person applies what they were shown)', async () => {
+        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5')).rejects.toBeTruthy();
         expect(mockAssistant.applyChangeset).not.toHaveBeenCalled();
     });
 
     // ADR-0150 D7 — the gating flags are retired: commander refuses them as unknown options.
     it('changeset apply refuses the retired --max-changes and --reject-breaking', async () => {
-        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--max-changes', '3')).rejects.toBeTruthy();
-        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--reject-breaking')).rejects.toBeTruthy();
+        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--revision', 'r1', '--max-changes', '3')).rejects.toBeTruthy();
+        await expect(run('assistant', 'changeset', 'apply', 'cs-1', '--base', 'v5', '--revision', 'r1', '--reject-breaking')).rejects.toBeTruthy();
         expect(mockAssistant.applyChangeset).not.toHaveBeenCalled();
     });
 
-    it('changeset label passes both languages\' name and text', async () => {
+    it('changeset label passes the name and the text in each language given', async () => {
         await run('assistant', 'changeset', 'label', 'cs-1', 'withdrawal_requests', 'daily_total',
-            '--en-label', 'Daily total', '--en-text', 'Not allowed past 500,000 a day.',
-            '--es-label', 'Total diario', '--es-text', 'No se permite pasar 500.000 por día.');
+            '--label', 'en=Daily total', '--text', 'en=Not allowed past 500,000 a day.',
+            '--label', 'es=Total diario', '--text', 'es=No se permite pasar 500.000 por día.', '--revision', 'r1');
         expect(mockAssistant.putCheckLabels).toHaveBeenCalledWith('cs-1', 'withdrawal_requests', 'daily_total', {
-            en: { label: 'Daily total', description: 'Not allowed past 500,000 a day.' },
-            es: { label: 'Total diario', description: 'No se permite pasar 500.000 por día.' },
+            revision: 'r1',
+            labels: {
+                en: { label: 'Daily total', description: 'Not allowed past 500,000 a day.' },
+                es: { label: 'Total diario', description: 'No se permite pasar 500.000 por día.' },
+            },
         });
     });
 
-    it('changeset label without every language errors, and writes nothing', async () => {
-        await expect(run('assistant', 'changeset', 'label', 'cs-1', 'withdrawal_requests', 'daily_total',
-            '--en-label', 'Daily total', '--en-text', 'Not allowed.')).rejects.toBeTruthy();
+    it('changeset label with a name and no text in a language errors, and writes nothing', async () => {
+        await run('assistant', 'changeset', 'label', 'cs-1', 'withdrawal_requests', 'daily_total',
+            '--label', 'en=Daily total', '--label', 'es=Total diario', '--text', 'en=Not allowed.', '--revision', 'r1');
         expect(mockAssistant.putCheckLabels).not.toHaveBeenCalled();
     });
 
-    it('changeset discard passes the id', async () => {
-        await run('assistant', 'changeset', 'discard', 'cs-1');
-        expect(mockAssistant.discardChangeset).toHaveBeenCalledWith('cs-1');
+    it('changeset discard passes the id and the revision shown', async () => {
+        await run('assistant', 'changeset', 'discard', 'cs-1', '--revision', 'r1');
+        expect(mockAssistant.discardChangeset).toHaveBeenCalledWith('cs-1', 'r1');
     });
 });
